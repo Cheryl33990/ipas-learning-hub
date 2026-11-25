@@ -17,6 +17,8 @@ from .text import tokenize
 
 SCHEMA_VERSION = 1
 VECTOR_POOL = 20  # k 上限與混合檢索各取前 20；外部向量儲存只需回傳這麼多
+RRF_POOL = VECTOR_POOL  # RRF 每個分支納入融合的候選數
+RRF_K = 60  # RRF 常數
 
 
 def knowledge_base_id(payload: dict) -> str:
@@ -231,11 +233,11 @@ class KnowledgeBase:
 
     @staticmethod
     def _fuse(keyword: list[int], vector_rank: list[int]) -> dict[int, float]:
-        """RRF：兩個分支各取前 20，常數 60。"""
+        """RRF：兩個分支各取前 RRF_POOL（20），常數 RRF_K（60），名次從 1 起算。"""
         fused = {}
-        for ranking in (keyword[:20], vector_rank[:20]):
+        for ranking in (keyword[:RRF_POOL], vector_rank[:RRF_POOL]):
             for rank, i in enumerate(ranking, 1):
-                fused[i] = fused.get(i, 0) + 1 / (60 + rank)
+                fused[i] = fused.get(i, 0) + 1 / (RRF_K + rank)
         return fused
 
     @staticmethod
@@ -262,15 +264,24 @@ class KnowledgeBase:
         """檢索除錯用：BM25、向量與 RRF 融合各自的前 k 名（序號, 分數）。
 
         排名與 search() 的 bm25／vector／hybrid 相同；索引或查詢沒有向量時 vector 與 fused 為 None。
+        pool 是 RRF 實際納入融合的候選：{"bm25": {序號: 名次}, "vector": {序號: 名次} 或 None}，
+        各取前 RRF_POOL 名，與 _fuse 使用同一份排名；不在其中的片段對 RRF 沒有貢獻。
         """
         self._check_query(query, k)
         keyword, lexical = self._keyword_ranking(query)
-        result = {"bm25": [(i, float(lexical[i])) for i in keyword[:k]], "vector": None, "fused": None}
+        result = {
+            "bm25": [(i, float(lexical[i])) for i in keyword[:k]],
+            "vector": None,
+            "fused": None,
+            "pool": {"bm25": {i: rank for rank, i in enumerate(keyword[:RRF_POOL], 1)}, "vector": None},
+        }
         if (self.vectors is not None or self.vector_search is not None) and self.encoder is not None:
             vector_rank = self._vector_ranking(query, with_scores=True)
-            fused = self._fuse(keyword, [i for i, _ in vector_rank])
+            vector_ids = [i for i, _ in vector_rank]
+            fused = self._fuse(keyword, vector_ids)
             result["vector"] = vector_rank[:k]
             result["fused"] = [(i, fused[i]) for i in sorted(fused, key=lambda i: (-fused[i], i))[:k]]
+            result["pool"]["vector"] = {i: rank for rank, i in enumerate(vector_ids[:RRF_POOL], 1)}
         return result
 
     def _hit(self, i: int, rank: int) -> dict:

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import react from "@vitejs/plugin-react";
-import type { Plugin } from "vite";
+import type { Plugin, ProxyOptions } from "vite";
 import { defineConfig } from "vitest/config";
 
 // 開發時把 API 與 PDF 轉到本機 serve（預設 8100，可用 IPAS_API 改）；只綁 127.0.0.1。
@@ -35,13 +35,21 @@ function pdfjsCmaps(): Plugin {
   };
 }
 
+// serve 在串流途中結束時，proxy 已送出回應標頭，Vite 預設只記錄錯誤、不關閉瀏覽器端的連線，
+// 畫面會一直等下去。此時直接中斷瀏覽器端的回應，讓前端立刻收到「串流中斷」。
+const endStreamOnProxyError: ProxyOptions["configure"] = (proxy) => {
+  proxy.on("error", (_error, _request, response) => {
+    if (response && "headersSent" in response && response.headersSent && !response.writableEnded) response.destroy();
+  });
+};
+
 export default defineConfig({
   plugins: [react(), pdfjsCmaps()],
   server: {
     host: "127.0.0.1",
     port: 5173,
     strictPort: true,
-    proxy: { "/api": target, "/files": target },
+    proxy: { "/api": { target, configure: endStreamOnProxyError }, "/files": target },
     // 評估儀表板在建置時匯入 repo 內 examples/ipas/eval/ 的已版控 JSON；只開放這個資料夾，不開放 data/
     fs: { allow: [".", "../examples/ipas/eval"] },
   },

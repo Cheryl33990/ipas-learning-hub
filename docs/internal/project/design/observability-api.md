@@ -18,7 +18,7 @@ updated: 2026-11-25
 | `GET /api/kb/{kb}/docs` | 每份文件的名稱、版本、SHA-256、頁數、片段數、勘誤狀態與筆數、parser、PDF 是否可開、embedding 模型與 revision、index_id、切塊設定 | 未知 kb → 404 |
 | `GET /api/kb/{kb}/docs/{doc}/pages/{page}` | `{page}` 是 PDF 頁序（從 1 起算）。回傳頁碼標籤、PDF 連結，以及該頁每個片段的 ID、序號、字元範圍 `[start, end)`、文字、與前一片段的重疊範圍 | 未知 kb／doc → 404；頁碼 < 1 → 422；大於該文件已索引的最大 PDF 頁 → 404；舊索引沒有 PDF 頁 → 404 |
 | `GET /api/kb/{kb}/chunks/{chunk_id}` | 單一片段（同上欄位）＋它所在那一頁的所有片段 | 未知 kb、不存在的 chunk → 404 |
-| `POST /api/kb/{kb}/search` | 輸入 `{query, k}`（k 為 1–20）。回傳 `bm25`、`vector`、`fused` 三組排名（名次、分數、chunk_id、來源、頁）、serve 使用的方法，以及向量是否可用 | 未知 kb → 404；query 空白或 k 超出範圍 → 422；索引沒有向量時 `vector` 與 `fused` 為 `null`，不報錯 |
+| `POST /api/kb/{kb}/search` | 輸入 `{query, k}`（k 為 1–20）。回傳 `bm25`、`vector`、`fused` 三組排名（名次、分數、chunk_id、來源、頁，以及 `bm25_rank`／`vector_rank`：該片段在 RRF 候選池即各分支前 `rrf_pool` 名中的名次，不在其中為 null）、`rrf_pool`、`rrf_k`、serve 使用的方法，以及向量是否可用（2026-11-25 審查 S1 後新增候選池名次） | 未知 kb → 404；query 空白或 k 超出範圍 → 422；索引沒有向量時 `vector` 與 `fused` 為 `null`，不報錯 |
 | `POST /api/chat` | `{model, question}` → SSE：`retrieval`、`draft`、`retry`、`checking`、`final`／`error`，見 ADR-001 | 未知 model → 400 |
 | `GET /api/openapi.json` | OpenAPI schema；`cli openapi` 匯出同一份到 `web/openapi.json` | — |
 

@@ -357,6 +357,7 @@ def test_search_without_vectors_reports_only_bm25():
     assert status == 200 and body["vector_available"] is False
     assert body["vector"] is None and body["fused"] is None
     assert [r["chunk_id"] for r in body["bm25"]] == [h["id"] for h in kb.search("差分隱私", 5, "bm25")]
+    assert all(r["bm25_rank"] == r["rank"] and r["vector_rank"] is None for r in body["bm25"])
 
 
 def test_index_without_chunk_settings_or_pdf_pages_degrades_explicitly():
@@ -394,6 +395,72 @@ def test_search_branches_agree_with_search_and_fuse_by_rrf():
     assert [s for _, s in branches["vector"]] == pytest.approx([float(sims[i]) for i, _ in branches["vector"]])
     with pytest.raises(ValueError, match="k 須介於"):
         kb.search_branches("差分", 0)
+
+
+# 超過 RRF 候選數（20）的合成索引：每段由固定詞彙隨機組成，向量隨機；查詢向量固定。
+LARGE_TERMS = ["差分隱私", "同態加密", "雜訊", "模型", "部署", "監控", "資料", "梯度", "過擬合", "正規化"]
+LARGE_QUERY = "差分隱私 雜訊 模型 部署 監控 梯度"
+
+
+def large_vector_kb() -> KnowledgeBase:
+    rng = np.random.default_rng(11)
+    pages = [Page(f"{n}-1", "，".join(rng.choice(LARGE_TERMS, size=4)) + "。", n) for n in range(1, 61)]
+    chunks = [
+        {"id": f"s1:{c.label}:{c.index}", "source": "s1", "page": c.label, "text": c.text, "pdf_page": c.pdf_page}
+        for c in chunk_pages(pages, SIZE, STRIDE)
+    ]
+    vectors = rng.normal(size=(len(chunks), 4)).astype(np.float32)
+    vectors /= np.linalg.norm(vectors, axis=1, keepdims=True)
+    data = synthetic_payload(vectors)
+    data.pop("index_id")
+    data["chunks"] = chunks
+    query_vector = rng.normal(size=4)
+    return KnowledgeBase(
+        {"index_id": digest(canonical(data)), **data}, vectors, Encoder(query_vector / np.linalg.norm(query_vector))
+    )
+
+
+def test_rrf_uses_top_20_of_each_branch_with_constant_60():
+    """以字面的 20 與 60 手算 RRF（不經 _fuse），並確認測資真的有落在第 20 名之後的候選。"""
+    kb = large_vector_kb()
+    full = {m: [h["id"] for h in kb.search(LARGE_QUERY, 20, m)] for m in ("bm25", "vector")}
+    assert len(full["bm25"]) == 20 and len(kb.chunks) > 40  # BM25 有超過 20 個正分候選，才能測到截斷
+    expected: dict[str, float] = {}
+    for ranking in full.values():
+        for rank, cid in enumerate(ranking[:20], 1):
+            expected[cid] = expected.get(cid, 0) + 1 / (60 + rank)
+    order = sorted(expected, key=lambda c: (-expected[c], [x["id"] for x in kb.chunks].index(c)))
+    branches = kb.search_branches(LARGE_QUERY, 20)
+    assert [kb.chunks[i]["id"] for i, _ in branches["fused"]] == order[:20]
+    assert [s for _, s in branches["fused"]] == pytest.approx([expected[c] for c in order[:20]])
+    for branch in ("bm25", "vector"):  # 候選池就是各分支前 20，名次從 1 起算
+        pool = branches["pool"][branch]
+        assert {kb.chunks[i]["id"]: rank for i, rank in pool.items()} == {c: r for r, c in enumerate(full[branch], 1)}
+
+
+def test_search_rows_report_each_branch_rank_within_the_rrf_pool():
+    """S1：只在一個分支前 k、但另一分支前 20 也有的片段，要回報另一分支的名次（不能被當成只有單一分支）。"""
+    kb = large_vector_kb()
+    view = KnowledgeView(kb=kb, models=["rag"], method="hybrid")
+    server = make_server(lambda q: "", 0, "rag", knowledge={"ipas": view})
+    base = start(server)
+    try:
+        status, _, body = post(base + "/api/kb/ipas/search", {"query": LARGE_QUERY, "k": 5})
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert status == 200 and body["rrf_pool"] == 20 and body["rrf_k"] == 60
+    full = {m: [h["id"] for h in kb.search(LARGE_QUERY, 20, m)] for m in ("bm25", "vector")}
+    rows = [r for branch in ("bm25", "vector", "fused") for r in body[branch]]
+    for r in rows:
+        for branch in ("bm25", "vector"):
+            ids = full[branch]
+            assert r[f"{branch}_rank"] == (ids.index(r["chunk_id"]) + 1 if r["chunk_id"] in ids else None)
+        fused_score = sum(1 / (60 + r[f"{b}_rank"]) for b in ("bm25", "vector") if r[f"{b}_rank"] is not None)
+        if r in body["fused"]:
+            assert r["score"] == pytest.approx(fused_score)
+    # 測資須涵蓋 S1 的情況：兩分支前 20 都有，但只有一邊在前 5
+    assert any(r["bm25_rank"] and r["vector_rank"] and (r["bm25_rank"] <= 5) != (r["vector_rank"] <= 5) for r in rows)
 
 
 # ---- 串流聊天 ----
