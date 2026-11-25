@@ -52,7 +52,7 @@ describe("eval data matches the documented results", () => {
       vector: [243, 84],
       hybrid: [243, 87.2],
     });
-    // README 寫 +5.3（CI +1.7～+9.0）；原始值剛好在 .x5，四捨五入方式不同會差 0.1，所以儀表板顯示到兩位小數
+    // README 與儀表板以兩位小數顯示成對差和信賴區間。
     const diff = h.original.paired.hybrid!;
     expect([diff.accuracy_diff, ...diff.accuracy_diff_ci95]).toEqual([0.0535, 0.0165, 0.0905]);
     expect(formatPp(diff.accuracy_diff)).toBe("+5.35");
