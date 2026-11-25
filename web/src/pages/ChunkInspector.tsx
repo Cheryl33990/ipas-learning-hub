@@ -1,4 +1,4 @@
-import { api, unwrap, useLoad } from "../api/client";
+import { api, unwrap, useLoad, type ChunkDetail } from "../api/client";
 import { formatRoute } from "../lib/route";
 import { PagePanes } from "./PagePanes";
 import { ErrorBox } from "./parts";
@@ -8,10 +8,12 @@ export function ChunkInspector({
   kb,
   chunkId,
   layout = "stack",
+  onOpenEvidence,
 }: {
   kb: string;
   chunkId: string;
   layout?: "split" | "stack";
+  onOpenEvidence?: (detail: ChunkDetail, opener: HTMLAnchorElement) => void;
 }) {
   const detail = useLoad(
     () => unwrap(api.GET("/api/kb/{kb}/chunks/{chunk_id}", { params: { path: { kb, chunk_id: chunkId } } })),
@@ -23,7 +25,11 @@ export function ChunkInspector({
   return (
     <>
       <p className="small">
-        <a href={formatRoute({ name: "chunk", kb, chunk: chunk.id })}>在頁面檢視開啟</a>
+        <a href={formatRoute({ name: "chunk", kb, chunk: chunk.id })} onClick={event => {
+          if (!onOpenEvidence || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          onOpenEvidence(detail.data, event.currentTarget);
+        }}>在證據工作區開啟</a>
         {chunk.range && (
           <span className="muted">
             {" "}
@@ -34,7 +40,10 @@ export function ChunkInspector({
       {page ? (
         <PagePanes page={page} selected={chunk.id} layout={layout} />
       ) : (
-        <p className="notice">此索引沒有記錄片段的 PDF 頁；片段文字：{chunk.text}</p>
+        <>
+          <p className="notice">此索引沒有記錄 PDF 實體頁序。仍可查看片段文字。</p>
+          <p className="plain-chunk">{chunk.text}</p>
+        </>
       )}
     </>
   );

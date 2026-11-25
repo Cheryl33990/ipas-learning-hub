@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { streamChat } from "../api/chat";
-import { api, ApiFailure, unwrap, useLoad } from "../api/client";
+import { api, unwrap, useLoad } from "../api/client";
 import {
   applyEvent,
   failTurn,
@@ -13,7 +13,8 @@ import {
   type Turn,
 } from "../lib/chat";
 import { formatRoute } from "../lib/route";
-import { CitationPanel, type Citation } from "./CitationPanel";
+import { CitationPanel } from "./CitationPanel";
+import type { Citation, OpenCitationEvidence } from "./CitationChecks";
 import { ErrorBox } from "./parts";
 
 const STAGE: Record<Stage, string> = {
@@ -34,8 +35,9 @@ function Timeline({ turn }: { turn: Turn }) {
   const t = turn.times;
   return (
     <p className="timeline small muted">
-      檢索 {seconds(t.retrieval)} · 第一段草稿 {seconds(t.draft)} · 檢查 {seconds(t.checking)} ·{" "}
-      {turn.stage === "error" ? `失敗 ${seconds(t.error)}` : `完成 ${seconds(t.final)}`}
+      檢索 {seconds(t.retrieval)} · 第一段草稿 {seconds(t.draft)} · 檢查 {seconds(t.checking)}{" "}
+      {turn.stage === "error" && `失敗 ${seconds(t.error)}`}
+      {turn.stage === "final" && `完成 ${seconds(t.final)}`}
       {turn.retries.length > 0 && ` · 修正 ${turn.retries.length} 次`}
     </p>
   );
@@ -70,14 +72,15 @@ function Answer({
             {s.citations.map((id, j) => (
               <button
                 key={id}
-                className={`marker ${active === `${turn.id}:${id}` ? "on" : ""}`}
+                className="marker"
+                aria-pressed={active === `${turn.id}:${id}`}
                 onClick={() => cite(id)}
                 title={byId.get(id)?.label}
               >
                 [{s.markers[j]}]
               </button>
             ))}
-            {flagged && <span className="warn small"> ⚠ 核對有疑慮，點引用看原因</span>}
+            {flagged && <span className="warn small"> {s.check?.support?.verdict === "partial" ? "模型核對：部分支持" : "引用核對有疑慮"}</span>}
             {(s.warnings ?? []).map((w) => (
               <span key={w} className="warn small">
                 {" "}
@@ -96,162 +99,198 @@ function Answer({
   );
 }
 
-function TurnView({
-  turn,
-  kb,
-  onCite,
-  active,
-}: {
+const VIEWS = ["引用", "檢索", "執行"] as const;
+type View = (typeof VIEWS)[number];
+
+function TurnView({ turn, onCite, active, onRetry, onInspect }: {
   turn: Turn;
-  kb?: string;
-  onCite: (c: Citation) => void;
+  onCite: (citation: Citation) => void;
   active?: string;
+  onRetry?: () => void;
+  onInspect: () => void;
 }) {
   return (
     <article className="turn">
-      <p className="question">
-        <strong>問：</strong>
-        {turn.question} <span className="muted small">（{turn.model}）</span>
-      </p>
-      <p className={`stage ${turn.stage}`}>{STAGE[turn.stage]}</p>
-      <Timeline turn={turn} />
-      {turn.retries.map((r, i) => (
-        <p key={i} className="notice small">
-          第 {i + 1} 次回覆沒通過引用檢查，已丟棄草稿重新生成：{r}
-        </p>
-      ))}
-      {!isDone(turn) && turn.draft && (
+      <p className="question"><strong>問：</strong>{turn.question} <span className="muted small">（{turn.model}）</span></p>
+      <div className="turn-header">
+        <p className={`stage ${turn.stage}`} role="status">{STAGE[turn.stage]}</p>
+        <button type="button" className="small" onClick={onInspect}>查看本輪執行</button>
+      </div>
+      {turn.draft && (!isDone(turn) || turn.stage === "stopped") && (
         <div className="draft">
-          <p className="small muted">草稿，未經引用檢查；完成後會換成檢查過的回答。</p>
+          <p className="small muted">未經引用檢查的草稿</p>
           <p className="draft-text">{turn.draft}</p>
         </div>
       )}
-      {turn.stage === "stopped" && turn.draft && <p className="draft-text">{turn.draft}</p>}
-      {turn.error && <pre className="error final-text">{turn.error.text}</pre>}
+      {turn.stage === "stopped" && <p className="small muted">已停止接收回覆。後端可能仍在執行。</p>}
+      {turn.error && <div className="error" role="alert"><p className="final-text">{turn.error.text}</p></div>}
+      {onRetry && <button type="button" onClick={onRetry}>重送此問題</button>}
       <Answer turn={turn} onCite={onCite} active={active} />
-      {turn.hits.length > 0 && (
-        <details className="small">
-          <summary>檢索到的片段（{turn.hits.length}）</summary>
-          <ol>
-            {turn.hits.map((h) => (
-              <li key={h.chunk_id}>
-                {kb ? <a href={formatRoute({ name: "chunk", kb, chunk: h.chunk_id })}>{h.chunk_id}</a> : h.chunk_id}
-                <span className="muted"> 頁碼 {h.page_label}</span>
-              </li>
-            ))}
-          </ol>
-        </details>
-      )}
     </article>
   );
 }
 
-export function ChatPage() {
-  const kbs = useLoad(() => unwrap(api.GET("/api/kb")), []);
+export function ChatPage({ onOpenEvidence }: { onOpenEvidence?: OpenCitationEvidence }) {
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const kbs = useLoad(() => unwrap(api.GET("/api/kb")), [loadAttempt]);
   const models = kbs.state === "ready" ? kbs.data.knowledge_bases.flatMap((k) => k.models.map((m) => ({ model: m, kb: k.kb }))) : [];
-  const [model, setModel] = useState("");
+  const [requestedModel, setModel] = useState("");
+  const model = models.find((item) => item.model === requestedModel)?.model ?? models[0]?.model ?? "";
   const [question, setQuestion] = useState("");
-  const [turns, setTurns] = useState<Turn[]>([]); // 只在記憶體；重新整理就清空
-  const [citation, setCitation] = useState<{ key: string; kb?: string; value: Citation }>();
-  const abort = useRef<AbortController | null>(null);
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [inspectedId, inspect] = useState<number>();
+  const [view, setView] = useState<View>("引用");
+  const [citation, setCitation] = useState<{ turnId: number; value: Citation }>();
+  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [focusInspector, setFocusInspector] = useState(0);
+  const inspectorHeading = useRef<HTMLHeadingElement>(null);
+  const request = useRef<{ id: number; controller: AbortController } | null>(null);
   const nextId = useRef(1);
 
+  useEffect(() => () => {
+    request.current?.controller.abort();
+    request.current = null;
+  }, []);
   useEffect(() => {
-    if (!model && models[0]) setModel(models[0].model);
-  }, [model, models]);
-  useEffect(() => () => abort.current?.abort(), []);
+    const heading = inspectorHeading.current;
+    if (!focusInspector || !heading) return;
+    heading.focus({ preventScroll: true });
+    if (window.matchMedia("(max-width: 1000px)").matches) heading.scrollIntoView({ block: "start" });
+  }, [focusInspector]);
 
-  const running = turns.some((t) => !isDone(t));
-  const kbOf = (m: string) => models.find((x) => x.model === m)?.kb;
-  const update = (id: number, change: (t: Turn) => Turn) => setTurns((all) => all.map((t) => (t.id === id ? change(t) : t)));
+  const running = turns.some((turn) => !isDone(turn));
+  const inspectedTurn = turns.find((turn) => turn.id === inspectedId);
+  const kbOf = (name: string) => models.find((item) => item.model === name)?.kb;
+  const inspectedKb = inspectedTurn && kbOf(inspectedTurn.model);
+  const activeCitation = citation?.turnId === inspectedId ? citation : undefined;
+  const update = (id: number, change: (turn: Turn) => Turn) =>
+    setTurns((all) => all.map((turn) => turn.id === id ? change(turn) : turn));
 
-  async function ask() {
-    const q = question.trim();
-    if (!q || !model || running) return;
+  function showInspector(id: number, tab: View) {
+    inspect(id);
+    setView(tab);
+    setInspectorOpen(true);
+    setFocusInspector((value) => value + 1);
+  }
+
+  async function ask(requestedQuestion: string, selectedModel: string, clearQuestion = false) {
+    const q = requestedQuestion.trim();
+    if (!q || !selectedModel || request.current) return;
     const id = nextId.current++;
     const started = performance.now();
     const controller = new AbortController();
-    abort.current = controller;
-    setTurns((all) => [...all, newTurn(id, model, q)]);
-    setQuestion("");
+    request.current = { id, controller };
+    setTurns((all) => [...all, newTurn(id, selectedModel, q)]);
+    inspect(id);
+    setCitation(undefined);
+    if (clearQuestion) setQuestion("");
     try {
-      await streamChat(
-        model,
-        q,
-        (ev: ChatEvent) => update(id, (t) => applyEvent(t, ev, performance.now() - started)),
-        controller.signal,
-      );
-      update(id, (t) => (isDone(t) ? t : failTurn(t, "串流結束但沒有收到 final 或 error 事件")));
+      await streamChat(selectedModel, q, (event: ChatEvent) => {
+        if (!controller.signal.aborted) update(id, (turn) => applyEvent(turn, event, performance.now() - started));
+      }, controller.signal);
+      if (!controller.signal.aborted) {
+        update(id, (turn) => failTurn(turn, "連線在收到完整回覆前結束。可以重送此問題。", performance.now() - started));
+      }
     } catch (error) {
-      update(id, (t) => failTurn(t, error instanceof ApiFailure ? error.message : String(error)));
+      if (!controller.signal.aborted) {
+        update(id, (turn) => failTurn(turn, error instanceof Error ? error.message : String(error), performance.now() - started));
+      }
+    } finally {
+      if (request.current?.id === id) request.current = null;
     }
   }
 
   function stop() {
-    abort.current?.abort();
-    setTurns((all) => all.map(stopTurn));
+    const active = request.current;
+    if (!active) return;
+    request.current = null;
+    update(active.id, stopTurn);
+    active.controller.abort();
   }
 
-  if (kbs.state === "loading") return <p className="muted">載入模型清單…</p>;
-  if (kbs.state === "error") return <ErrorBox error={kbs.error} />;
-
   return (
-    <div className="chat-layout">
-      <section className="chat">
-        <h1>聊天</h1>
-        <p className="muted small">
-          每題各自獨立（後端只用最後一個問題）；紀錄只存在這個分頁，重新整理就清空。停止只會停止顯示，後端的模型呼叫仍會跑完。
-        </p>
-        {turns.map((t) => (
-          <TurnView
-            key={t.id}
-            turn={t}
-            kb={kbOf(t.model)}
-            active={citation?.key}
-            onCite={(value) => setCitation({ key: `${t.id}:${value.source.id}`, kb: kbOf(t.model), value })}
-          />
-        ))}
-        <form
-          className="ask"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void ask();
-          }}
-        >
-          <select value={model} onChange={(e) => setModel(e.target.value)} disabled={running}>
-            {models.map((m) => (
-              <option key={m.model} value={m.model}>
-                {m.model}（{m.kb}）
-              </option>
-            ))}
-          </select>
-          <textarea
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            placeholder="輸入問題，Ctrl+Enter 送出"
-            rows={3}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-                e.preventDefault();
-                void ask();
-              }
-            }}
-          />
-          {running ? (
-            <button type="button" onClick={stop}>
-              停止顯示
-            </button>
-          ) : (
-            <button type="submit" disabled={!question.trim() || !model}>
-              送出
-            </button>
-          )}
-        </form>
-      </section>
-      <aside className="citations">
-        <h2>引用</h2>
-        <CitationPanel kb={citation?.kb} citation={citation?.value} />
-      </aside>
+    <div className="document-workspace">
+      <header className="document-page-heading">
+        <h1>RAG 聊天</h1>
+        <p>每題獨立送出。可檢視回答引用、檢索結果與本輪執行狀態。</p>
+      </header>
+      <div className="chat-layout">
+        <section className="chat" aria-label="問題與回答">
+          {kbs.state === "loading" && <p role="status">載入模型清單…</p>}
+          {kbs.state === "error" && <ErrorBox error={kbs.error}><button type="button" onClick={() => setLoadAttempt((n) => n + 1)}>重試載入模型</button></ErrorBox>}
+          {kbs.state === "ready" && !models.length && <p className="notice" role="status">目前沒有可用的聊天模型。</p>}
+          {!turns.length && model && <p className="chat-empty">輸入問題後，即可查看回答與引用依據。</p>}
+          {turns.map((turn) => (
+            <TurnView key={turn.id} turn={turn}
+              active={activeCitation && `${activeCitation.turnId}:${activeCitation.value.source.id}`}
+              onInspect={() => showInspector(turn.id, "執行")}
+              onCite={(value) => {
+                setCitation({ turnId: turn.id, value });
+                showInspector(turn.id, "引用");
+              }}
+              onRetry={!running && (turn.stage === "error" || turn.stage === "stopped")
+                ? () => void ask(turn.question, turn.model)
+                : undefined}
+            />
+          ))}
+          <form className="ask" onSubmit={(event) => {
+            event.preventDefault();
+            void ask(question, model, true);
+          }}>
+            <label className="chat-field">模型
+              <select value={model} onChange={(event) => setModel(event.target.value)} disabled={running || !models.length}>
+                {!models.length && <option value="">無可用模型</option>}
+                {models.map((item) => <option key={item.model} value={item.model}>{item.model}（{item.kb}）</option>)}
+              </select>
+            </label>
+            <label className="chat-field">問題
+              <textarea value={question} onChange={(event) => setQuestion(event.target.value)}
+                placeholder="輸入問題，Ctrl+Enter 送出" rows={3}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    void ask(question, model, true);
+                  }
+                }} />
+            </label>
+            <div className="chat-actions">
+              <button className="document-primary" type={running ? "button" : "submit"} disabled={!running && (!question.trim() || !model)}
+                onClick={running ? stop : undefined}>{running ? "停止顯示" : "送出"}</button>
+              <p className="small muted">重新整理會清除本分頁紀錄。停止顯示後，後端可能仍在執行。</p>
+            </div>
+          </form>
+        </section>
+        <aside className="citations" aria-labelledby="chat-inspector-heading">
+          <div className="turn-header">
+            <h2 id="chat-inspector-heading" ref={inspectorHeading} tabIndex={-1}>證據檢查器</h2>
+            <button type="button" aria-expanded={inspectorOpen} aria-controls="chat-inspector-content"
+              onClick={() => setInspectorOpen(!inspectorOpen)}>{inspectorOpen ? "收合" : "展開"}</button>
+          </div>
+          <div id="chat-inspector-content" hidden={!inspectorOpen}>
+            <div className="chat-views" role="group" aria-label="檢查項目">
+              {VIEWS.map((tab) => <button key={tab} type="button" aria-pressed={view === tab} onClick={() => setView(tab)}>{tab}</button>)}
+            </div>
+            {inspectedTurn && <p className="small muted chat-inspected-question">第 {inspectedTurn.id} 輪 · {inspectedTurn.question}</p>}
+            {view === "引用" && <CitationPanel kb={inspectedKb} citation={activeCitation?.value} onOpenEvidence={onOpenEvidence} />}
+            {view === "檢索" && (inspectedTurn && inspectedTurn.hits.length > 0
+              ? <ol className="chat-hits">{inspectedTurn.hits.map((hit) => (
+                <li key={hit.chunk_id}>
+                  {inspectedKb ? <a href={formatRoute({ name: "chunk", kb: inspectedKb, chunk: hit.chunk_id })}>{hit.chunk_id}</a> : hit.chunk_id}
+                  <span className="muted small"> 頁標 {hit.page_label || "未記錄"}</span>
+                </li>
+              ))}</ol>
+              : <p className="muted">此輪目前沒有可顯示的檢索結果。</p>)}
+            {view === "執行" && (inspectedTurn ? <>
+              <p>{STAGE[inspectedTurn.stage]}</p>
+              <p className="small muted">以下為瀏覽器從送出到收到事件的時間。</p>
+              <Timeline turn={inspectedTurn} />
+              {inspectedTurn.retries.length > 0 && <ol>{inspectedTurn.retries.map((reason, index) => (
+                <li key={index}>引用檢查後重新生成：{reason}</li>
+              ))}</ol>}
+            </> : <p className="muted">送出問題後可查看執行紀錄。</p>)}
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }

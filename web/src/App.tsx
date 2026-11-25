@@ -1,17 +1,26 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, unwrap, useLoad } from "./api/client";
-import { DEFAULT_K, formatRoute, parseRoute, type Route } from "./lib/route";
+import { formatRoute, parseRoute, type Route } from "./lib/route";
 import { ChatPage } from "./pages/ChatPage";
 import { EvalPage } from "./pages/EvalPage";
-import { Overview } from "./pages/Overview";
+import { Overview, type DocumentListPosition } from "./pages/Overview";
+import { DocumentDetail } from "./pages/DocumentDetail";
+import { EvidenceCitation, type Citation, type OpenCitationEvidence } from "./pages/CitationChecks";
 import { PageViewer } from "./pages/PageViewer";
 import { SearchPage } from "./pages/SearchPage";
 import { ErrorBox } from "./pages/parts";
 
+import { WorkspaceShell } from "./WorkspaceShell";
+import { EvaluationWorkspace } from "./pages/EvaluationWorkspace";
+
+function currentRoute(): Route {
+  return window.location.hash ? parseRoute(window.location.hash) : { name: "evaluation" };
+}
+
 function useRoute(): Route {
-  const [route, setRoute] = useState(() => parseRoute(window.location.hash));
+  const [route, setRoute] = useState(currentRoute);
   useEffect(() => {
-    const onChange = () => setRoute(parseRoute(window.location.hash));
+    const onChange = () => setRoute(currentRoute);
     window.addEventListener("hashchange", onChange);
     return () => window.removeEventListener("hashchange", onChange);
   }, []);
@@ -19,7 +28,7 @@ function useRoute(): Route {
 }
 
 /** #/kb/<kb>/chunks/<id>：查出片段所在頁後改寫成頁面網址（取代歷史紀錄，上一頁不會卡在這裡）。 */
-function ChunkRedirect({ kb, chunk }: { kb: string; chunk: string }) {
+function ChunkRedirect({ kb, chunk, citation }: { kb: string; chunk: string; citation?: Citation }) {
   const detail = useLoad(
     () => unwrap(api.GET("/api/kb/{kb}/chunks/{chunk_id}", { params: { path: { kb, chunk_id: chunk } } })),
     [kb, chunk],
@@ -32,7 +41,16 @@ function ChunkRedirect({ kb, chunk }: { kb: string; chunk: string }) {
   }, [detail, kb, chunk]);
   if (detail.state === "error") return <ErrorBox error={detail.error} />;
   if (detail.state === "ready" && !detail.data.page) {
-    return <p className="notice">此索引沒有記錄片段 {chunk} 的 PDF 頁，無法開到對應頁；片段文字：{detail.data.chunk.text}</p>;
+    return <div className="document-workspace evidence-workspace">
+      <a className="document-back" href={citation ? formatRoute({ name: "chat" })
+        : formatRoute({ name: "document", kb, doc: detail.data.chunk.doc })}>
+        {citation ? "← 返回聊天" : "← 返回文件詳細"}
+      </a>
+      <header className="document-page-heading"><h1>證據工作區</h1><p className="mono">{chunk}</p></header>
+      {citation && <EvidenceCitation citation={citation} selected={chunk} />}
+      <p className="notice">此索引沒有記錄 PDF 實體頁序。仍可查看片段文字。</p>
+      <section className="document-section"><h2>片段文字</h2><p className="plain-chunk">{detail.data.chunk.text}</p></section>
+    </div>;
   }
   return <p className="muted">查詢片段 {chunk}…</p>;
 }
@@ -40,38 +58,57 @@ function ChunkRedirect({ kb, chunk }: { kb: string; chunk: string }) {
 export function App() {
   const route = useRoute();
   const kbs = useLoad(() => unwrap(api.GET("/api/kb")), []);
+  const [query, setQuery] = useState("");
+  const listPosition = useRef<DocumentListPosition | undefined>(undefined);
+  const [evidenceOrigin, setEvidenceOrigin] = useState<{
+    citation: Citation; kb: string; doc: string; opener: HTMLAnchorElement; scrollY: number;
+  }>();
+  const openCitationEvidence: OpenCitationEvidence = (kb, { chunk, page }, citation, opener) => {
+    setEvidenceOrigin({ citation, kb, doc: chunk.doc, opener, scrollY: window.scrollY });
+    window.location.hash = formatRoute(page ? { name: "page", kb, doc: chunk.doc, page: page.pdf_page, chunk: chunk.id }
+      : { name: "chunk", kb, chunk: chunk.id });
+  };
+  const activeCitation = evidenceOrigin && (
+    (route.name === "page" && evidenceOrigin.kb === route.kb && evidenceOrigin.doc === route.doc)
+    || (route.name === "chunk" && evidenceOrigin.kb === route.kb && evidenceOrigin.citation.source.id === route.chunk)
+  ) ? evidenceOrigin.citation : undefined;
   // 檢索除錯的連結：優先用目前頁面的知識庫，否則用服務載入的第一個
   const searchKb = "kb" in route ? route.kb : kbs.state === "ready" ? (kbs.data.knowledge_bases[0]?.kb ?? "ipas") : "ipas";
-  return (
-    <div className="app">
-      <header className="topbar">
-        <a href={formatRoute({ name: "overview" })} className="brand">
-          RAG 可觀測性
-        </a>
-        <nav className="links">
-          <a href={formatRoute({ name: "overview" })} className={["overview", "page", "chunk"].includes(route.name) ? "here" : ""}>
-            文件
-          </a>
-          <a href={formatRoute({ name: "search", kb: searchKb, k: DEFAULT_K })} className={route.name === "search" ? "here" : ""}>
-            檢索除錯
-          </a>
-          <a href={formatRoute({ name: "chat" })} className={route.name === "chat" ? "here" : ""}>
-            聊天
-          </a>
-          <a href={formatRoute({ name: "eval" })} className={route.name === "eval" ? "here" : ""}>
-            評估
-          </a>
-        </nav>
-        <span className="muted small">本機工具：只讀你自己下載到本機的教材與索引</span>
-      </header>
-      <main>
-        {route.name === "overview" && <Overview />}
-        {route.name === "chat" && <ChatPage />}
-        {route.name === "eval" && <EvalPage />}
-        {route.name === "search" && <SearchPage kb={route.kb} q={route.q} k={route.k} />}
-        {route.name === "page" && <PageViewer {...route} />}
-        {route.name === "chunk" && <ChunkRedirect kb={route.kb} chunk={route.chunk} />}
-      </main>
-    </div>
-  );
+  const previous = useRef(route.name);
+  useEffect(() => {
+    if (!activeCitation && evidenceOrigin && route.name !== "chat") setEvidenceOrigin(undefined);
+    if (previous.current !== route.name) {
+      previous.current = route.name;
+      if (route.name === "chat" && evidenceOrigin) {
+        window.scrollTo(0, evidenceOrigin.scrollY);
+        evidenceOrigin.opener.focus({ preventScroll: true });
+        setEvidenceOrigin(undefined);
+        return;
+      }
+      if (route.name === "overview" && listPosition.current) return;
+      if (route.name === "document" && route.selectedPage !== undefined) return;
+      window.scrollTo(0, 0);
+      document.getElementById("workspace-main")?.focus({ preventScroll: true });
+    }
+  }, [route, evidenceOrigin, activeCitation]);
+
+  const summary = kbs.state === "ready" && "kb" in route
+    ? kbs.data.knowledge_bases.find(kb => kb.kb === route.kb) : undefined;
+
+  return <WorkspaceShell route={route} searchKb={searchKb} evidenceFromChat={!!activeCitation}>
+    {route.name === "overview" && <Overview query={query} onQuery={setQuery} position={listPosition.current}
+      remember={position => { listPosition.current = position; }} onRestore={() => { listPosition.current = undefined; }} />}
+    {route.name === "document" && <DocumentDetail key={formatRoute(route)} {...route} summary={summary} restoreFocus={route.selectedPage !== undefined} />}
+    {(route.name === "chat" || activeCitation) && <div hidden={route.name !== "chat"}><ChatPage onOpenEvidence={openCitationEvidence} /></div>}
+    {(route.name === "evaluation" || route.name === "eval")
+      && <EvaluationWorkspace key={route.name} dataset={route.dataset} compare={route.name === "eval"} />}
+    {route.name === "research" && <>
+      <a href={formatRoute({ name: "eval", dataset: route.dataset })}>← 返回實驗比較</a>
+      <EvalPage />
+    </>}
+    {route.name === "search" && <SearchPage kb={route.kb} q={route.q} k={route.k} />}
+    {route.name === "page" && <PageViewer key={formatRoute({ name: "document", kb: route.kb, doc: route.doc })}
+      {...route} citation={activeCitation} />}
+    {route.name === "chunk" && <ChunkRedirect key={formatRoute(route)} kb={route.kb} chunk={route.chunk} citation={activeCitation} />}
+  </WorkspaceShell>;
 }

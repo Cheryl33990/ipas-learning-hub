@@ -41,11 +41,16 @@ export async function streamChat(
       if (done) break;
       for (const ev of parser.feed(value)) {
         if (!KNOWN.has(ev.event)) continue;
+        if (signal.aborted) return;
         onEvent({ event: ev.event, data: JSON.parse(ev.data) } as ChatEvent);
+        if (ev.event === "final" || ev.event === "error") return;
       }
     }
   } catch (error) {
     if (signal.aborted) return;
     throw new ApiFailure(0, `串流中斷：${String(error)}`);
+  } finally {
+    void reader.cancel().catch(() => undefined);
+    reader.releaseLock();
   }
 }

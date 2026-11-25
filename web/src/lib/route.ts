@@ -1,16 +1,29 @@
 // URL hash 路由：#/、#/chat、#/eval、#/kb/<kb>/docs/<doc>/pages/<pdf_page>[?chunk=<id>]、#/kb/<kb>/chunks/<id>、
-// #/kb/<kb>/search[?q=<問題>&k=<k>]
+// #/kb/<kb>/search[?q=<問題>&k=<k>]、#/overview、#/eval/research、#/kb/<kb>/docs/<doc>
+
+export type EvaluationDataset = "243" | "248";
+export type EvaluationView = "evaluation" | "eval" | "research";
 
 export type Route =
   | { name: "overview" }
   | { name: "chat" }
-  | { name: "eval" }
-  | { name: "page"; kb: string; doc: string; page: number; chunk?: string }
+  | { name: EvaluationView; dataset?: EvaluationDataset }
+  | { name: "document"; kb: string; doc: string; selectedPage?: number }
+  | { name: "page"; kb: string; doc: string; page: number; chunk?: string; returnPage?: number }
   | { name: "chunk"; kb: string; chunk: string }
   | { name: "search"; kb: string; q?: string; k: number };
 
 export const DEFAULT_K = 5;
 const enc = encodeURIComponent;
+function physicalPage(value: string | null | undefined): number | undefined {
+  const page = Number(value);
+  return Number.isSafeInteger(page) && page >= 1 ? page : undefined;
+}
+const evaluationPaths: Record<EvaluationView, string> = {
+  evaluation: "overview",
+  eval: "eval",
+  research: "eval/research",
+};
 
 export function formatRoute(route: Route): string {
   switch (route.name) {
@@ -18,13 +31,19 @@ export function formatRoute(route: Route): string {
       return "#/";
     case "chat":
       return "#/chat";
+    case "evaluation":
     case "eval":
-      return "#/eval";
-    case "page":
-      return (
-        `#/kb/${enc(route.kb)}/docs/${enc(route.doc)}/pages/${route.page}` +
-        (route.chunk ? `?chunk=${enc(route.chunk)}` : "")
-      );
+    case "research":
+      return "#/" + evaluationPaths[route.name] + (route.dataset ? "?dataset=" + route.dataset : "");
+    case "document":
+      return `#/kb/${enc(route.kb)}/docs/${enc(route.doc)}` + (route.selectedPage ? `?selectedPage=${route.selectedPage}` : "");
+    case "page": {
+      const params = new URLSearchParams();
+      if (route.chunk) params.set("chunk", route.chunk);
+      if (route.returnPage) params.set("returnPage", String(route.returnPage));
+      const extra = params.toString();
+      return `#/kb/${enc(route.kb)}/docs/${enc(route.doc)}/pages/${route.page}` + (extra ? "?" + extra : "");
+    }
     case "chunk":
       return `#/kb/${enc(route.kb)}/chunks/${enc(route.chunk)}`;
     case "search": {
@@ -46,12 +65,21 @@ export function parseRoute(hash: string): Route {
   try {
     const decoded = parts.map(decodeURIComponent);
     if (decoded.length === 1 && decoded[0] === "chat") return { name: "chat" };
-    if (decoded.length === 1 && decoded[0] === "eval") return { name: "eval" };
+    const view = (Object.keys(evaluationPaths) as EvaluationView[]).find(name => evaluationPaths[name] === decoded.join("/"));
+    if (view) {
+      const dataset = params.get("dataset");
+      return dataset === "243" || dataset === "248" ? { name: view, dataset } : { name: view };
+    }
     if (decoded.length === 6 && decoded[0] === "kb" && decoded[2] === "docs" && decoded[4] === "pages") {
-      const page = Number(decoded[5]);
-      if (!Number.isInteger(page) || page < 1) return { name: "overview" };
+      const page = physicalPage(decoded[5]);
+      if (!page) return { name: "overview" };
       const chunk = params.get("chunk") ?? undefined;
-      return { name: "page", kb: decoded[1]!, doc: decoded[3]!, page, ...(chunk ? { chunk } : {}) };
+      const returnPage = physicalPage(params.get("returnPage"));
+      return { name: "page", kb: decoded[1]!, doc: decoded[3]!, page, ...(chunk ? { chunk } : {}), ...(returnPage ? { returnPage } : {}) };
+    }
+    if (decoded.length === 4 && decoded[0] === "kb" && decoded[2] === "docs") {
+      const selectedPage = physicalPage(params.get("selectedPage"));
+      return { name: "document", kb: decoded[1]!, doc: decoded[3]!, ...(selectedPage ? { selectedPage } : {}) };
     }
     if (decoded.length === 4 && decoded[0] === "kb" && decoded[2] === "chunks") {
       return { name: "chunk", kb: decoded[1]!, chunk: decoded[3]! };

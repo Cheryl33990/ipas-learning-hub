@@ -1,61 +1,11 @@
-import type { Segment, Source } from "../lib/chat";
+import { Checks, type Citation, type OpenCitationEvidence } from "./CitationChecks";
 import { ChunkInspector } from "./ChunkInspector";
 
-const VERDICT: Record<string, string> = {
-  supported: "直接支持",
-  partial: "只支持一部分",
-  unsupported: "沒有直接寫出此句",
-  unverified: "未完成核對",
-};
-
-export interface Citation {
-  source: Source;
-  /** 引用這個來源的句子（可能不只一句） */
-  segments: Segment[];
-}
-
-function Checks({ segments, marker }: { segments: Segment[]; marker: string }) {
-  return (
-    <div className="checks">
-      {segments.map((s, i) => (
-        <div key={i} className="check">
-          <p className="cited-sentence">
-            「{s.text}」 <span className="muted small">{s.markers.map((m) => `[${m}]`).join("")}</span>
-          </p>
-          {s.check ? (
-            <ul className="small">
-              <li>
-                字詞核對：{s.check.flagged ? <span className="warn">⚠ {s.check.reasons.join("；")}</span> : "沒有標記"}
-                {!s.check.flagged && s.check.overlap !== null && `（中文字詞重疊 ${s.check.overlap}）`}
-              </li>
-              <li>
-                模型核對：
-                {s.check.support ? (
-                  <span className={s.check.support.verdict === "supported" ? "" : "warn"}>
-                    {VERDICT[s.check.support.verdict] ?? s.check.support.verdict}
-                    {s.check.support.note && `（${s.check.support.note}）`}
-                  </span>
-                ) : (
-                  "未執行"
-                )}
-              </li>
-            </ul>
-          ) : (
-            <p className="small muted">此句沒有引用 {marker}。</p>
-          )}
-          {(s.warnings ?? []).map((w) => (
-            <p key={w} className="small warn">
-              ⚠ {w}
-            </p>
-          ))}
-        </div>
-      ))}
-      <p className="small muted">字詞核對與模型核對都不是事實查核；模型核對由同一個本機模型判定，也可能有誤。</p>
-    </div>
-  );
-}
-
-export function CitationPanel({ kb, citation }: { kb?: string; citation?: Citation }) {
+export function CitationPanel({ kb, citation, onOpenEvidence }: {
+  kb?: string;
+  citation?: Citation;
+  onOpenEvidence?: OpenCitationEvidence;
+}) {
   if (!citation) return <p className="muted">點回答中的 [教材N]／[外部N] 查看來源、核對結果與 PDF 原頁。</p>;
   const { source, segments } = citation;
   return (
@@ -64,14 +14,15 @@ export function CitationPanel({ kb, citation }: { kb?: string; citation?: Citati
         [{source.marker}] {source.label}
       </h3>
       <p className="mono small">{source.id}</p>
-      <Checks segments={segments} marker={source.marker} />
+      <Checks segments={segments} />
       {source.source_type === "external" ? (
         <p>
           外部來源：{source.url ? <a href={source.url} target="_blank" rel="noreferrer noopener">{source.url}</a> : "沒有網址"}
           {source.license && <span className="small muted">（授權 {source.license}，回答是模型改寫，非原文）</span>}
         </p>
       ) : kb ? (
-        <ChunkInspector kb={kb} chunkId={source.id} />
+        <ChunkInspector key={source.id} kb={kb} chunkId={source.id}
+          onOpenEvidence={onOpenEvidence && ((detail, opener) => onOpenEvidence(kb, detail, citation, opener))} />
       ) : (
         <p className="notice">找不到這個模型對應的知識庫，無法開啟片段。</p>
       )}

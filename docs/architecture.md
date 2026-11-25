@@ -2,7 +2,7 @@
 
 切塊與 embedding 選型、檢索細節及其驗證缺口，另見 [RAG 面試導覽](interview.md)。
 
-這是一套以 iPAS 備考起步、可替換文字型 PDF 的本機 RAG。主要工程工作是文件處理、版本化索引、混合檢索、引用檢查與知識庫路由；生成模型及聊天介面使用第三方開源成果。
+這是一套以 iPAS 備考起步、可替換文字型 PDF 的本機 RAG。React 工作台支援評估、檢索除錯、文件管理、聊天與證據追溯。後端負責文件處理、版本化索引、混合檢索、引用檢查與知識庫路由，生成模型由本機 vLLM 提供。
 
 ## 資料與查詢流程
 
@@ -12,16 +12,22 @@ flowchart TD
     Parse --> Chunk[頁內切塊 + PDF 頁碼]
     Chunk --> Index[版本化檔案索引 + 可選 embedding]
     Index --> PG[PostgreSQL + pgvector]
-    Q[CLI / AnythingLLM 問題] --> Route[明確選庫與索引版本]
+    CLI[CLI] --> Route[明確選庫與索引版本]
+    AnythingLLM -->|/v1| Route
+    Workspace[React 工作台] -->|/api/chat| Route
     Route --> Retrieval[BM25 / 向量 / RRF 混合]
     Index --> Retrieval
     PG --> Retrieval
-    Q --> Web[可選維基百科證據]
+    Route --> Web[可選維基百科證據]
     Retrieval --> LLM[本機 vLLM 生成]
     Web --> LLM
     LLM --> Validate[引用 ID 檢查 + 字詞警告]
     Validate --> Answer[回答 + 可回查 PDF 引用]
-    Index --> Obs[觀測 API /api：文件、頁面片段、三分支檢索]
+    Workspace -->|/api/kb| Obs[唯讀文件、頁面片段、三分支檢索]
+    Workspace -->|/files| Source[通過雜湊核對的 PDF]
+    PDF --> Source
+    Summaries[版控評估彙總] --> Workspace
+    Index --> Obs
     PG --> Obs
 ```
 
@@ -33,7 +39,7 @@ flowchart TD
 |---|---|---|
 | `/v1/chat/completions`、`/v1/models` | AnythingLLM 等聊天介面 | OpenAI 相容；`stream: true` 時，生成期間只送 SSE 註解 `: keepalive`，回答檢查完才送整段文字，內容與非串流相同 |
 | `/api/kb`、`/api/kb/{kb}/docs`、`…/docs/{doc}/pages/{page}`、`…/chunks/{chunk_id}`、`POST …/search` | 唯讀觀測：文件版本與雜湊、每頁片段的字元範圍與重疊、BM25／向量／RRF 三組排名與分數 | 回應都是 Pydantic model；schema 在 `/api/openapi.json`，匯出到 [web/openapi.json](../web/openapi.json)，CI 檢查與程式一致 |
-| `POST /api/chat` | 之後的自製聊天頁 | SSE 事件：`retrieval` → `draft`…（未經檢查的草稿）→ `checking` →（第一次不合格時 `retry` 後重來）→ `final`／`error`；`final` 的文字與 `/v1` 相同 |
+| `POST /api/chat` | React 工作台的單輪聊天 | SSE 依序送出 `retrieval`、一或多個未核對的 `draft`、`checking`，最後是 `final` 或 `error`。需修正時，服務送出 `retry` 後重新生成。 `final` 提供可追溯的引用與核對結果。 |
 | `/files/<名稱>` | 引用連結開 PDF | 只提供核對過雜湊的白名單檔案，支援 Range 請求 |
 
 片段的字元範圍不另外存，而是由索引記錄的 `chunk_size`／`chunk_stride` 與片段序號推算（第 n 段起點為 n × stride），所以不改變索引內容或 index_id。檔案索引與 pg 用同一組 API；pg 的向量分數由資料庫以餘弦距離計算。
@@ -44,16 +50,26 @@ flowchart TD
 
 ### 網頁介面（`web/`）
 
-Vite＋React＋TypeScript 的單頁介面，只呼叫 `/api` 與 `/files`；型別由 openapi-typescript 從 `web/openapi.json` 產生，CI 會重新產生並比對。開發時由 Vite（127.0.0.1:5173）把請求轉給 serve。設計與測法見 [網頁前端設計](internal/project/design/web-ui.md)。
+Vite＋React＋TypeScript 工作台以 hash 路由保留文件、頁面、片段、搜尋、聊天及評估的既有入口。開發時由 Vite（127.0.0.1:5173）將 `/api` 和 `/files` 轉給 serve。型別由 openapi-typescript 從 `web/openapi.json` 產生，CI 會重新產生並比對。[工作台設計](internal/project/design/rag_observability_blue_workspace.md)
 
 | 畫面 | 內容 |
 |---|---|
-| 文件總覽 `#/` | 各知識庫的 index_id、檢索方法、切塊設定、embedding；每份文件的版本、SHA-256、頁數、片段數、PDF 頁範圍、勘誤、本機 PDF 是否可開 |
-| 頁面檢視 `#/kb/<kb>/docs/<doc>/pages/<n>` | 左邊 PDF（react-pdf），右邊整頁解析後文字。片段依字元範圍精確標亮，重疊區另外標色；PDF 用文字比對盡量標亮（完全／近似／無法對位，各片段都列出結果） |
-| 片段跳轉 `#/kb/<kb>/chunks/<id>` | 查出片段所在頁後轉到頁面檢視 |
-| 檢索除錯 `#/kb/<kb>/search?q=&k=` | 呼叫 `POST /api/kb/{kb}/search`，BM25／向量／RRF 三欄並排；每列標出在另外兩欄的名次（不在前 k 名寫「>k」），只在單一分支出現的片段另外標示；點片段開啟 PDF 與片段 |
-| 評估儀表板 `#/eval` | 建置時匯入 `examples/ipas/eval/` 的已版控彙總（不讀 data/）：保留題 243／248 題、檢索測試集、證據完整度（AI 暫定）、回答層試跑、引用核對、人工判讀；每區列出日期、樣本、狀態與附註。設計見 [檢索除錯與評估設計](internal/project/design/web-retrieval-eval.md) |
-| 聊天 `#/chat` | 呼叫 `/api/chat`：草稿邊生成邊顯示（灰色、標明未經檢查），`retry` 時丟棄草稿並顯示原因，`final` 後逐句顯示可點的引用；右側引用面板顯示該句的字詞與模型核對，以及 PDF 頁面與片段標亮。紀錄只存在分頁記憶體；設計見 [網頁聊天頁設計](internal/project/design/web-chat.md) |
+| 評估總覽 `#/overview`、實驗比較 `#/eval` | 建置時匯入 `examples/ipas/eval/` 的彙總。預設補充版 248 題，可切換原始 243 題。每版與該版 BM25 配對比較，保留答對率、信賴區間、結果分布與延遲。歷史研究入口為 `#/eval/research`。 |
+| 文件管理 `#/`、文件詳細 `#/kb/<kb>/docs/<doc>` | 依名稱或 ID 搜尋。詳細頁顯示文件版本、SHA-256、索引、切塊與勘誤，並分開顯示已索引文字頁數、PDF 實體頁序與文件頁標。 |
+| 證據 `#/kb/<kb>/docs/<doc>/pages/<n>?chunk=<id>`、片段直達 `#/kb/<kb>/chunks/<id>` | PDF 由 react-pdf 渲染，解析文字按範圍呈現片段與重疊。缺 PDF 時仍可讀片段。舊索引缺少頁序時，片段直達會顯示文字。從文件選頁或聊天引用進入時，返回可恢復原操作位置。 |
+| 檢索除錯 `#/kb/<kb>/search?q=&k=` | 呼叫 `POST /api/kb/{kb}/search`。各欄顯示 BM25／向量／RRF 排名與分數，每列另標示其他欄的名次。可用鍵盤選取結果並開啟來源證據。 |
+| 聊天 `#/chat` | 呼叫 `POST /api/chat`。檢查器顯示引用核對、檢索片段與瀏覽器觀測的 SSE 到達時間。紀錄保存在分頁記憶體。可重送中斷的問題，停止顯示會關閉本輪前端連線。 |
+
+```mermaid
+flowchart LR
+    Documents[文件清單與詳細頁] --> Evidence[共用證據工作區]
+    Retrieval[檢索除錯] --> Evidence
+    Chat[聊天與引用檢查器] --> Evidence
+    Evidence --> Page[PDF 原頁與解析片段]
+    Evidence --> Origin[返回文件選頁或聊天原位置]
+```
+
+聊天引用進入證據時，引用判定繫於原引用片段。切換到其他片段會更新 PDF 和解析文字，並將目前片段標為「未核對」。串流中斷後重送會建立新的一輪。伺服器可依引用檢查送出 `retry` 事件，此時前端捨棄當輪舊草稿。
 
 PDF 標亮只能盡量做到：字元範圍是相對於解析、正規化與套用勘誤後的頁面文字，和 PDF 文字層不是同一套座標。比對時兩邊都去掉空白並做 NFKC；勘誤替換過或項目符號字元不同的片段，常會退到用頭尾錨點的「近似對位」。
 

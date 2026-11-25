@@ -63,9 +63,10 @@ export function applyEvent(turn: Turn, ev: ChatEvent, elapsed: number): Turn {
 }
 
 /** 連線或 HTTP 層的失敗（不是後端送的 error 事件）。 */
-export function failTurn(turn: Turn, message: string): Turn {
+export function failTurn(turn: Turn, message: string, elapsed?: number): Turn {
   if (isDone(turn)) return turn;
-  return { ...turn, stage: "error", error: { message, text: message } };
+  return { ...turn, stage: "error", error: { message, text: message },
+    times: elapsed === undefined ? turn.times : { ...turn.times, error: elapsed } };
 }
 
 export function stopTurn(turn: Turn): Turn {

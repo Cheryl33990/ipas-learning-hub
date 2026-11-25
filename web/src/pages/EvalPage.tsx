@@ -60,7 +60,7 @@ function HeldoutTable({ run, title }: { run: HeldoutRun; title: string }) {
               <th className="num">答錯</th>
               <th className="num">依據不足</th>
               <th className="num">未給選項</th>
-              <th className="num">錯誤</th>
+              <th className="num">執行錯誤</th>
               <th>答對率</th>
               <th>前五含同科教材</th>
               <th className="num">檢索 p50／p95</th>
@@ -100,7 +100,7 @@ function HeldoutTable({ run, title }: { run: HeldoutRun; title: string }) {
           <span key={m} className="pair">
             {" "}
             {METHOD[m] ?? m} {formatPp(p.accuracy_diff)}（{formatPp(p.accuracy_diff_ci95[0])} ～ {formatPp(p.accuracy_diff_ci95[1])}；進步 {p.improved}、退步{" "}
-            {p.regressed}、相同 {p.same} 題）
+            {p.regressed}、答對狀態相同 {p.same} 題）
             {p.accuracy_diff_ci95[0] <= 0 && p.accuracy_diff_ci95[1] >= 0 ? "，區間含 0" : ""}；
           </span>
         ))}
