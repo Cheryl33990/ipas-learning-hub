@@ -454,3 +454,152 @@ button {
 .cited-sentence {
   margin: 4px 0;
 }
+
+/* ---- 檢索除錯 ---- */
+
+.search-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0;
+}
+
+.search-form .query {
+  flex: 1 1 24em;
+  min-width: 0;
+}
+
+.branches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 1100px) {
+  .branches {
+    grid-template-columns: 1fr;
+  }
+}
+
+.branch {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  min-width: 0;
+}
+
+.ranked {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.ranked li {
+  display: grid;
+  grid-template-columns: 2.6em 1fr auto;
+  gap: 0 8px;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.ranked li .rank {
+  font-weight: 600;
+  grid-row: span 2;
+}
+
+.ranked li .tags {
+  grid-column: 2 / 4;
+}
+
+.ranked li.hover {
+  background: var(--notice-bg);
+}
+
+.ranked li.sel {
+  background: var(--sel);
+}
+
+.ranked li.only {
+  border-left: 3px solid var(--accent);
+}
+
+.score {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag {
+  display: inline-block;
+  margin: 2px 4px 0 0;
+  padding: 0 6px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+
+.tag.absent {
+  color: var(--muted);
+  border-style: dashed;
+}
+
+.tag.only {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.inspector {
+  margin-top: 16px;
+}
+
+/* ---- 評估儀表板 ---- */
+
+.bar-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 9em;
+}
+
+.bar-value {
+  min-width: 4.2em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar-track {
+  flex: 1;
+  height: 8px;
+  min-width: 4em;
+  background: var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 0 4px 4px 0;
+}
+
+tr.baseline td {
+  font-weight: 600;
+}
+
+.facts .fact {
+  display: contents;
+}
+
+.review + .review {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 8px;
+}
+
+td.num,
+th.num {
+  font-variant-numeric: tabular-nums;
+}

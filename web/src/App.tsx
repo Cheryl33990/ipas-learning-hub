@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { api, unwrap, useLoad } from "./api/client";
-import { formatRoute, parseRoute, type Route } from "./lib/route";
+import { DEFAULT_K, formatRoute, parseRoute, type Route } from "./lib/route";
 import { ChatPage } from "./pages/ChatPage";
+import { EvalPage } from "./pages/EvalPage";
 import { Overview } from "./pages/Overview";
 import { PageViewer } from "./pages/PageViewer";
+import { SearchPage } from "./pages/SearchPage";
 import { ErrorBox } from "./pages/parts";
 
 function useRoute(): Route {
@@ -37,6 +39,9 @@ function ChunkRedirect({ kb, chunk }: { kb: string; chunk: string }) {
 
 export function App() {
   const route = useRoute();
+  const kbs = useLoad(() => unwrap(api.GET("/api/kb")), []);
+  // 檢索除錯的連結：優先用目前頁面的知識庫，否則用服務載入的第一個
+  const searchKb = "kb" in route ? route.kb : kbs.state === "ready" ? (kbs.data.knowledge_bases[0]?.kb ?? "ipas") : "ipas";
   return (
     <div className="app">
       <header className="topbar">
@@ -44,11 +49,17 @@ export function App() {
           RAG 可觀測性
         </a>
         <nav className="links">
-          <a href={formatRoute({ name: "overview" })} className={route.name === "chat" ? "" : "here"}>
+          <a href={formatRoute({ name: "overview" })} className={["overview", "page", "chunk"].includes(route.name) ? "here" : ""}>
             文件
+          </a>
+          <a href={formatRoute({ name: "search", kb: searchKb, k: DEFAULT_K })} className={route.name === "search" ? "here" : ""}>
+            檢索除錯
           </a>
           <a href={formatRoute({ name: "chat" })} className={route.name === "chat" ? "here" : ""}>
             聊天
+          </a>
+          <a href={formatRoute({ name: "eval" })} className={route.name === "eval" ? "here" : ""}>
+            評估
           </a>
         </nav>
         <span className="muted small">本機工具：只讀你自己下載到本機的教材與索引</span>
@@ -56,6 +67,8 @@ export function App() {
       <main>
         {route.name === "overview" && <Overview />}
         {route.name === "chat" && <ChatPage />}
+        {route.name === "eval" && <EvalPage />}
+        {route.name === "search" && <SearchPage kb={route.kb} q={route.q} k={route.k} />}
         {route.name === "page" && <PageViewer {...route} />}
         {route.name === "chunk" && <ChunkRedirect kb={route.kb} chunk={route.chunk} />}
       </main>
