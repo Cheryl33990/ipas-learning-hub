@@ -89,6 +89,9 @@ describe("route", () => {
     { name: "search", kb: "ipas", q: "差分隱私 & 同態加密?", k: 12 },
     { name: "page", kb: "ipas", doc: "intermediate2", page: 172 },
     { name: "page", kb: "ipas", doc: "s1", page: 9, chunk: "s1:3-1:0" },
+    { name: "page", kb: "ipas", doc: "s1", page: 10, chunk: "s1:3-1:0", returnPage: 9 },
+    { name: "document", kb: "ipas", doc: "s1" },
+    { name: "document", kb: "ipas", doc: "s1", selectedPage: 9 },
     { name: "chunk", kb: "labor-law", chunk: "law:12:1" },
   ];
   it("round-trips", () => {
@@ -101,6 +104,10 @@ describe("route", () => {
     expect(parseRoute("#/")).toEqual({ name: "overview" });
     expect(parseRoute("#/eval?dataset=bad")).toEqual({ name: "eval" });
     expect(formatRoute({ name: "eval" })).toBe("#/eval");
+  });
+  it("ignores invalid saved page selections without discarding a valid deep link", () => {
+    expect(parseRoute("#/kb/ipas/docs/s1?selectedPage=0")).toEqual({ name: "document", kb: "ipas", doc: "s1" });
+    expect(parseRoute("#/kb/ipas/docs/s1/pages/5?returnPage=1.5")).toEqual({ name: "page", kb: "ipas", doc: "s1", page: 5 });
   });
   it("falls back to overview for invalid hashes", () => {
     for (const h of ["", "#/kb", "#/kb/ipas/docs/s1/pages/0", "#/kb/ipas/docs/s1/pages/x", "#/kb/%E0%A4%A/chunks/x"]) {

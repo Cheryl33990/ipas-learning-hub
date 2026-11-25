@@ -28,7 +28,9 @@ function readTheme(): "light" | "dark" {
   }
 }
 
-export function WorkspaceShell({ route, searchKb, children }: { route: Route; searchKb: string; children: ReactNode }) {
+export function WorkspaceShell({ route, searchKb, children, evidenceFromChat = false }: {
+  route: Route; searchKb: string; children: ReactNode; evidenceFromChat?: boolean;
+}) {
   const [collapsed, setCollapsed] = useState(false);
   const [theme, setTheme] = useState(readTheme);
   const dataset = "dataset" in route ? route.dataset : undefined;
@@ -46,7 +48,7 @@ export function WorkspaceShell({ route, searchKb, children }: { route: Route; se
       { label: "檢索除錯", icon: "diagnose", target: { name: "search", kb: searchKb, k: DEFAULT_K } },
     ] },
     { title: "知識庫", links: [
-      { label: "文件", icon: "documents", target: { name: "overview" } },
+      { label: "文件管理", icon: "documents", target: { name: "overview" } },
       { label: "RAG 聊天", icon: "chat", target: { name: "chat" } },
     ] },
   ] as const;
@@ -65,7 +67,9 @@ export function WorkspaceShell({ route, searchKb, children }: { route: Route; se
         {groups.map(group => <div className="workspace-nav-group" key={group.title}>
           <p>{group.title}</p>
           {group.links.map(({ target, icon, label }) => {
-            const related = (target.name === "overview" && (route.name === "page" || route.name === "chunk"))
+            const related = (target.name === "overview" && !evidenceFromChat
+              && (route.name === "page" || route.name === "chunk" || route.name === "document"))
+              || (target.name === "chat" && evidenceFromChat)
               || (target.name === "eval" && route.name === "research");
             const current = route.name === target.name ? "page" : related ? "location" : undefined;
             return <a key={icon} href={formatRoute(target)} aria-label={label} title={label} aria-current={current}>

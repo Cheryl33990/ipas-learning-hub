@@ -13,7 +13,8 @@ import {
   type Turn,
 } from "../lib/chat";
 import { formatRoute } from "../lib/route";
-import { CitationPanel, type Citation } from "./CitationPanel";
+import { CitationPanel } from "./CitationPanel";
+import type { Citation, OpenCitationEvidence } from "./CitationChecks";
 import { ErrorBox } from "./parts";
 
 const STAGE: Record<Stage, string> = {
@@ -146,7 +147,7 @@ function TurnView({
   );
 }
 
-export function ChatPage() {
+export function ChatPage({ onOpenEvidence }: { onOpenEvidence?: OpenCitationEvidence }) {
   const kbs = useLoad(() => unwrap(api.GET("/api/kb")), []);
   const models = kbs.state === "ready" ? kbs.data.knowledge_bases.flatMap((k) => k.models.map((m) => ({ model: m, kb: k.kb }))) : [];
   const [model, setModel] = useState("");
@@ -250,7 +251,7 @@ export function ChatPage() {
       </section>
       <aside className="citations">
         <h2>引用</h2>
-        <CitationPanel kb={citation?.kb} citation={citation?.value} />
+        <CitationPanel kb={citation?.kb} citation={citation?.value} onOpenEvidence={onOpenEvidence} />
       </aside>
     </div>
   );
