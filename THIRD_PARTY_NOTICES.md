@@ -37,6 +37,27 @@ updated: 2026-11-25
 
 Docker Desktop **不等於 Docker Compose 的開源授權**。它適用 Docker Subscription Service Agreement；官方列個人使用等免費條件，大型組織專業使用與政府單位等另有付費要求，應依實際使用情境核對。[官方說明](https://docs.docker.com/subscription-billing/desktop-license/)
 
+## 網頁介面（web/，2026-11-25 加入）
+
+版本依據為 [web/package.json](web/package.json) 與 [web/package-lock.json](web/package-lock.json)，都是精確版本；授權取自 lock 檔記錄的套件 metadata，未逐一核對發布包內的全文。
+
+| 套件／版本 | 用途 | 授權 |
+|---|---|---|
+| React、React DOM 19.3.1 | 介面框架（打包進網頁） | MIT |
+| react-pdf 11.1.0 | 顯示 PDF 與文字層（打包進網頁） | MIT |
+| pdfjs-dist 6.5.438 | PDF 解析與繪製、worker（打包進網頁） | Apache-2.0 |
+| pdf.js 附帶的 CMap（`pdfjs-dist/cmaps`） | 中文 PDF 字碼對照；建置時複製到 `dist/pdfjs/cmaps/`，連同其 LICENSE | Adobe 的 BSD-3 類條款（見該目錄的 LICENSE） |
+| openapi-fetch 0.17.0 | 型別化 API client（打包進網頁） | MIT |
+| Vite 8.3.8、@vitejs/plugin-react 6.3.0、Vitest 5.1.1、TypeScript 5.9.3、openapi-typescript 7.13.0、@types/* | 開發、建置、型別產生與測試，不進入網頁 | MIT；TypeScript 為 Apache-2.0 |
+
+不在 MIT／BSD／Apache 類別、經使用者 2026-11-25 同意接受的依賴（都只在開發與建置時用到，不會進入建置後的網頁）：
+
+- **lightningcss 1.33.0**（Vite 8 的必要依賴，處理 CSS）：MPL-2.0。屬檔案層級的 copyleft，修改並散布 lightningcss 本身的檔案時才有義務；本專案沒有修改它，也不散布它。
+- **argparse 2.0.1**（openapi-typescript → js-yaml）：Python-2.0（PSF 類寬鬆授權）。
+- **type-fest 4.41.0**：MIT OR CC0-1.0，選用 MIT。
+
+pdf.js 另附的 `standard_fonts`（含 SIL OFL 字型）與 `wasm` 解碼器（各有授權）**沒有**提供給網頁，所以依賴未嵌入標準字型或含 JBIG2／JPEG 2000 圖片的 PDF，顯示可能不完整。
+
 ## 模型權重另行看待
 
 | 模型 | 用途／版本 | 查核結果 |

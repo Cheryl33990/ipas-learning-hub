@@ -6,6 +6,27 @@ updated: 2026-11-25
 
 # 進度與接手
 
+目前階段與前進判斷（2026-11-25，全端化第 2 階段：前端骨架、文件總覽、PDF 與片段並排，開始）：第 1 階段已依使用者要求以 PR #41 merge 到 main（`25ff89a`）；merge 前確認 CI 每一步都成功（pytest 233 passed，含 pg）。第 2 階段範圍、標亮方式（解析文字精確標，PDF 盡量標並明寫對不上的片段）與測試範圍（本階段最小 CI＋Vitest）由使用者確認，寫在 [brief](brief.md)。設計與測法見 [網頁前端設計](design/web-ui.md)。branch `feat/web-skeleton`。目前階段：設計與測試規劃完成，進入實作。
+
+目前階段與前進判斷（2026-11-25，全端化第 2 階段，實作與本機驗證）：目前階段是「實作」，有可審查的 diff；尚未 commit。被測版本是 `feat/web-skeleton`（基於 `25ff89a`）的未提交工作樹。
+
+- **依賴與授權：** 版本都固定為精確版本。TypeScript 用 5.9.3，因為 openapi-typescript 要求 ^5。lock 內有 3 個套件不在 MIT／BSD／Apache 類別：lightningcss（MPL-2.0）、argparse（Python-2.0）、type-fest（MIT OR CC0）。都只在開發與建置時用到，使用者 2026-11-25 同意接受，已記入 THIRD_PARTY_NOTICES。pdf.js 只提供 CMap，不帶 standard_fonts（含 SIL OFL）與 wasm。
+- **本機環境注意：**
+  - 本機 Node 是 v25，不在 Vite 宣告支援的版本內，會出現 EBADENGINE 警告；CI 用 Node 24。
+  - Windows 上在小寫磁碟代號的工作目錄（`c:\...`）執行 Vitest，會載入兩份模組，報錯「Vitest failed to find the current suite」。改到 `C:\...` 執行就正常；CI 的 Linux 不受影響。
+- **自動檢查：** Vitest 8 passed（片段切分、PDF 比對、路由；先寫測試，第一次跑有 1 個失敗：同一文字項目內隔著空白時標亮斷開，修正後全過）。`npm run typecheck`、`npm run build` 通過；`gen:api` 重新產生後雜湊不變。
+- **實際操作中找到並修掉的問題：**
+  1. react-pdf 11 用 `use()` suspend，頁面沒有 Suspense 邊界時，React 會停在上一個畫面，整頁看起來卡在「載入中」。加了 Suspense 後修正。
+  2. `new URL("pdfjs-dist/...", import.meta.url)` 在 Vite 不會轉換套件路徑，改用 `?url` 匯入 worker。
+- **實際操作：** serve 用 `--store file`，索引 `ce5090f4da27…`（hybrid），port 8100；搭配 `npm run dev`（5173）。瀏覽器擴充功能沒有連上，改用本機 headless Chrome 加 DevTools Protocol 腳本（session scratchpad 的 `cdp.mjs`），量測時間用真實時間。headless 的 `--virtual-time-budget` 截圖模式碰到 pdf.js worker 不會推進，PDF 會一直停在載入中，不能當作畫面證據。截圖存在 scratchpad，含教材畫面，不進版控。
+  - 總覽：五份文件的版本、SHA-256、頁數、片段數、PDF 頁範圍、勘誤（例如 intermediate1 已套用 19／19、intermediate2 未套用），都顯示「可開啟」。
+  - intermediate2 PDF 第 172 頁（頁碼 6-34）：PDF 正確繪製；選取 `intermediate2:6-34:1` 時，右側解析文字與左側 PDF 標亮的範圍一致；兩個片段都是「PDF 上完全對位」。
+  - 有勘誤的頁：subject1 p31 三段都是近似對位；intermediate1 p9、p25 與 intermediate3 p22 第 0 段近似、第 1 段完全對位。subject1 p31 的截圖顯示近似對位的範圍與右側選取片段一致。近似對位除了勘誤，也會因為項目符號字元不同而觸發（解析文字是「□」，PDF 文字層是「•」）。這次操作沒有遇到「無法對位」的實例。
+  - 邊界情況：intermediate2 p182 顯示 404「頁碼超出範圍…最後一頁是 PDF 第 181 頁」，並提供回到第 181 頁的連結；p1 顯示「此頁沒有納入索引的文字」；`#/kb/ipas/chunks/intermediate2:6-34:1` 轉到 p172 並選取該片段；不存在的片段與未知 kb 都顯示 404 訊息。
+  - 沒有 PDF 與舊索引：用 `data/test-tmp/web-missing/` 的合成索引，另開 serve 8101 與 Vite 5174。總覽顯示「沒有相符的檔案」「舊索引未記錄」；頁面顯示「本機沒有與索引雜湊相符的 PDF」；兩段重疊內容故意不一致的合成片段，退回「只列文字、不標亮」；沒有 PDF 頁的文件顯示「此索引沒有記錄這份文件的 PDF 頁」；它的片段跳轉顯示文字並說明無法開到對應頁。測完已關閉 8101、5174 與偵錯用 Chrome。
+- **未驗證：** 實際滑鼠點擊、捲動與翻頁操作（只用網址直接進入各狀態）；深色模式；手機寬度；建置後的 `dist/` 由後端提供（第 5 階段）。
+- **下一步：** commit、推送、開 PR，CI（含新的 web job）通過後依使用者指示 merge；之後是第 3 階段（自製聊天頁）。
+
 目前階段與前進判斷（2026-11-25，全端化第 1 階段：後端 API 化，實作與本機驗證）：目前階段是「實作」，已有可審查的 diff；尚未 commit、推送或開 PR。被測版本是 branch `feat/fastapi-api`（基於 `37d28b9`）的未提交工作樹。
 
 實際測試結果（皆為本輪實跑；本機預設 tmp 有權限錯誤，pytest 一律加 `--basetemp <scratchpad>`）：

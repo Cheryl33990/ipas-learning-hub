@@ -22,7 +22,15 @@ updated: 2026-11-25
 
 路線（本輪只做第 1 階段）：1．後端 API 化；2．前端骨架、文件總覽、PDF 與片段並排（react-pdf 標出片段範圍）；3．自製聊天頁（SSE、引用面板、點 [教材N] 開 PDF 標亮片段）；4．檢索除錯頁（BM25／向量／RRF 三欄）與評估儀表板（讀 `examples/ipas/eval/`）；5．Docker multi-stage、Vitest、Playwright、CI 前端 job、README 架構圖與示範 GIF。
 
-第 1 階段驗收條件（使用者 2026-11-25 確認）：現有測試與離線示範全部通過；新 API 都有合成資料測試，含未知 kb、不存在的 chunk、頁碼超出範圍；每個端點用 curl 實際打過，步驟與結果記進 progress；`docs/architecture.md` 與 README 架構段落更新，README「目前限制」的 SSE 描述照實際結果改寫。完成後推 branch、開 PR，不 merge。決策與取捨見 [ADR-001](decisions/ADR-001-fastapi-and-vite-react.md)，介面與測法見 [可觀測性 API 設計](design/observability-api.md)。
+第 1 階段驗收條件（使用者 2026-11-25 確認）：現有測試與離線示範全部通過；新 API 都有合成資料測試，含未知 kb、不存在的 chunk、頁碼超出範圍；每個端點用 curl 實際打過，步驟與結果記進 progress；`docs/architecture.md` 與 README 架構段落更新，README「目前限制」的 SSE 描述照實際結果改寫。完成後推 branch、開 PR，不 merge。決策與取捨見 [ADR-001](decisions/ADR-001-fastapi-and-vite-react.md)，介面與測法見 [可觀測性 API 設計](design/observability-api.md)。第 1 階段已以 PR #41 merge（使用者 2026-11-25 要求 merge，取代先前的「不 merge」）。
+
+第 2 階段範圍（使用者 2026-11-25 確認）：在 `web/` 建立 Vite＋React＋TypeScript SPA，型別以 openapi-typescript 從 `web/openapi.json` 產生，開發時由 Vite proxy 轉到本機 serve。做兩個畫面：文件總覽（知識庫與每份文件的版本、SHA-256、頁數、片段數、勘誤、embedding），以及頁面檢視（左邊 PDF、右邊該頁片段，可翻頁，可依片段 ID 跳轉）。
+
+片段標亮（使用者選定）：右側顯示整頁的解析後文字，依 API 的字元範圍精確標出片段與重疊區；左側 PDF 在文字層上用文字比對盡量標亮。對不上的片段要明寫「無法在 PDF 上對位」，不能假裝有標對。理由：字元範圍是相對於解析、正規化、套用勘誤後的頁面文字，跟 PDF 文字層的座標不同；要精確對位就得改索引，這已排除。
+
+測試範圍（使用者選定）：這一階段先做最小 CI 前端 job，內容是 npm ci、型別檢查、build、產生的型別與 `openapi.json` 一致，再加少量 Vitest 測試片段切分與比對邏輯。Playwright 與 Docker 打包留到第 5 階段。
+
+第 2 階段驗收條件（使用者 2026-11-25 確認）：用本機真實索引實際操作兩個畫面；`npm run build` 與型別檢查通過；CI 前端 job 通過；沒有 PDF 檔、頁碼超出範圍、舊索引都有明確提示。新的前端依賴要確認授權屬於 MIT／BSD／Apache 類，並記入 THIRD_PARTY_NOTICES。
 
 ## iPAS 改寫檢索漏找（2026-11-19）
 
