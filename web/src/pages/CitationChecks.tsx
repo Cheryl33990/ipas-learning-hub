@@ -22,7 +22,7 @@ export function EvidenceCitation({ citation, selected }: { citation: Citation; s
     <div>
       <h2>原引用</h2>
       <p>[{citation.source.marker}] <code>{citation.source.id}</code></p>
-      {hasCitationCheck ? <Checks segments={citation.segments} marker={citation.source.marker} /> : <p>未核對</p>}
+      {hasCitationCheck ? <Checks segments={citation.segments} /> : <p>未核對</p>}
       {citation.segments.some(segment => segment.citations.length > 1) &&
         <p className="small muted">核對以原回答句為單位，可能涵蓋同一句的其他引用。</p>}
     </div>
@@ -34,7 +34,7 @@ export function EvidenceCitation({ citation, selected }: { citation: Citation; s
   </section>;
 }
 
-export function Checks({ segments, marker }: { segments: Segment[]; marker: string }) {
+export function Checks({ segments }: { segments: Segment[] }) {
   return (
     <div className="checks">
       {segments.map((s, i) => (
@@ -61,7 +61,7 @@ export function Checks({ segments, marker }: { segments: Segment[]; marker: stri
               </li>
             </ul>
           ) : (
-            <p className="small muted">此句沒有引用 {marker}。</p>
+            <p className="small muted">此引用句未核對。</p>
           )}
           {(s.warnings ?? []).map((w) => (
             <p key={w} className="small warn">

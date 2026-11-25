@@ -54,10 +54,11 @@ function Column({
                 className={classes.join(" ").trim()}
                 onMouseEnter={() => onHover(r.chunk_id)}
                 onMouseLeave={() => onHover(undefined)}
-                onClick={() => onSelect(r.chunk_id)}
               >
                 <span className="rank">#{r.rank}</span>
-                <span className="mono">{r.chunk_id}</span>
+                <button type="button" className="mono ranked-select" aria-pressed={r.chunk_id === selected}
+                  onFocus={() => onHover(r.chunk_id)} onBlur={() => onHover(undefined)}
+                  onClick={() => onSelect(r.chunk_id)}>{r.chunk_id}</button>
                 <span className="small muted"> 頁碼 {r.page_label}</span>
                 <span className="small score">{score(r.score)}</span>
                 <span className="tags small">
@@ -87,40 +88,45 @@ export function SearchPage({ kb, q, k }: { kb: string; q?: string; k: number }) 
   const [kValue, setK] = useState(String(k));
   const [hovered, setHovered] = useState<string>();
   const [selected, setSelected] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     setQuery(q ?? "");
     setK(String(k));
     setSelected(undefined);
-  }, [q, k]);
+    setHovered(undefined);
+  }, [kb, q, k]);
 
   const result = useLoad(
     () =>
       q
         ? unwrap(api.POST("/api/kb/{kb}/search", { params: { path: { kb } }, body: { query: q, k } }))
         : Promise.resolve(null),
-    [kb, q, k],
+    [kb, q, k, attempt],
   );
   const info = kbs.state === "ready" ? kbs.data.knowledge_bases.find((x) => x.kb === kb) : undefined;
   const aligned = result.state === "ready" && result.data ? align(result.data) : null;
   const shared = result.state === "ready" && result.data ? overlap(result.data) : null;
 
   return (
-    <>
-      <h1>檢索除錯</h1>
+    <div className="document-workspace search-workspace">
+      <header className="document-page-heading"><h1>檢索除錯</h1><p>比較即時檢索排名並查閱片段證據。</p></header>
       <p className="muted small">
         同一個問題在 BM25、向量與 RRF 融合下各自撈到哪些片段。RRF 由兩個分支各取前 20 名融合，所以融合欄可能出現兩欄前 {k}{" "}
         名以外的片段（標為「&gt;{k}」）。
         {info && ` serve 回答時使用：${info.method}；索引 ${info.index_id.slice(0, 12)}…`}
       </p>
       <form
-        className="search-form"
+        className="search-form document-section"
         onSubmit={(e) => {
           e.preventDefault();
           const n = Number(kValue);
-          if (query.trim() && Number.isInteger(n) && n >= 1 && n <= 20) go(kb, query.trim(), n);
+          if (!query.trim() || !Number.isInteger(n) || n < 1 || n > 20) return;
+          setSelected(undefined);
+          if (q === query.trim() && n === k) setAttempt((value) => value + 1);
+          else go(kb, query.trim(), n);
         }}
       >
-        <select value={kb} onChange={(e) => go(e.target.value, query.trim(), k)}>
+        <select aria-label="知識庫" value={kb} onChange={(e) => go(e.target.value, query.trim(), k)}>
           {kbs.state === "ready" &&
             kbs.data.knowledge_bases.map((x) => (
               <option key={x.kb} value={x.kb}>
@@ -129,23 +135,23 @@ export function SearchPage({ kb, q, k }: { kb: string; q?: string; k: number }) 
             ))}
           {kbs.state !== "ready" && <option value={kb}>{kb}</option>}
         </select>
-        <input className="query" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="輸入問題" />
+        <input aria-label="檢索問題" className="query" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="輸入問題" />
         <label>
-          k <input className="page-input" type="number" min={1} max={20} value={kValue} onChange={(e) => setK(e.target.value)} />
+          k <input className="page-input" type="number" required min={1} max={20} value={kValue} onChange={(e) => setK(e.target.value)} />
         </label>
-        <button type="submit" disabled={!query.trim()}>
+        <button className="document-primary" type="submit" disabled={!query.trim()}>
           檢索
         </button>
       </form>
-      {result.state === "loading" && q && <p className="muted">檢索中…</p>}
-      {result.state === "error" && <ErrorBox error={result.error} />}
+      {result.state === "loading" && q && <p className="muted" role="status">檢索中…</p>}
+      {result.state === "error" && <ErrorBox error={result.error}><button type="button" onClick={() => setAttempt((value) => value + 1)}>重試檢索</button></ErrorBox>}
       {aligned && (
         <>
           <p className="small">
             {shared !== null
               ? `BM25 與向量的前 ${k} 名有 ${shared} 個片段重疊。`
               : "沒有向量分支。"}{" "}
-            滑過任一片段，三欄同一片段會一起標亮；點選後在下方開啟 PDF 與片段。
+            移到或聚焦任一片段會標亮各欄的相同片段。選取片段後可在下方查閱證據。
           </p>
           <div className="branches">
             {BRANCHES.map((b) => (
@@ -169,6 +175,6 @@ export function SearchPage({ kb, q, k }: { kb: string; q?: string; k: number }) 
           )}
         </>
       )}
-    </>
+    </div>
   );
 }

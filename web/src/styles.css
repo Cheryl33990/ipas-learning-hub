@@ -394,7 +394,7 @@ button {
 
 .chat-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
@@ -484,8 +484,8 @@ button {
   font: inherit;
 }
 
-.marker.on {
-  background: var(--sel);
+.marker[aria-pressed="true"] {
+  background: var(--subtle);
   border-radius: 3px;
 }
 
@@ -568,7 +568,6 @@ button {
   gap: 0 8px;
   padding: 6px 4px;
   border-bottom: 1px solid var(--line);
-  cursor: pointer;
   border-radius: 4px;
 }
 
@@ -668,4 +667,63 @@ tr.baseline td {
 td.num,
 th.num {
   font-variant-numeric: tabular-nums;
+}
+
+
+/* Chat and retrieval workspaces */
+.turn-header, .chat-actions, .chat-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.turn-header { justify-content: space-between; }
+.turn-header h2 { margin: 0; }
+.chat-views { margin: 12px 0; }
+.chat-views button[aria-pressed="true"] {
+  background: var(--subtle);
+  border-color: var(--focus);
+  color: var(--accent);
+}
+.document-workspace .document-primary:not(:disabled) {
+  background: var(--action-bg);
+  color: var(--action-text);
+  border-color: var(--action-bg);
+  padding-inline: 14px;
+}
+.document-workspace .marker {
+  background: transparent;
+  border: 0;
+  color: var(--accent);
+  min-height: 28px;
+  padding-inline: 4px;
+}
+.document-workspace .marker[aria-pressed="true"] { background: var(--subtle); }
+.chat-empty, .chat .question {
+  background: var(--subtle);
+  border-left: 3px solid var(--focus);
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.chat .draft { border: 1px dashed var(--line-strong); border-radius: 6px; padding: 0 12px; }
+.chat .segment, .chat .final-text, .citations { overflow-wrap: anywhere; }
+.chat-field { display: grid; gap: 4px; }
+.chat-field select { justify-self: start; max-width: 100%; }
+.chat-actions p { margin: 0; }
+.chat-hits { padding-inline-start: 24px; }
+.chat-inspected-question { margin: 0 0 12px; }
+.search-workspace .search-form { padding: 12px; }
+.ranked-select {
+  min-width: 0;
+  justify-self: start;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.document-workspace .ranked-select {
+  border-color: transparent;
+  background: transparent;
+  min-height: 32px;
+}
+@media (max-width: 1000px) {
+  .citations { position: static; max-height: none; overflow: visible; }
 }

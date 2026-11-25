@@ -14,7 +14,7 @@ export function CitationPanel({ kb, citation, onOpenEvidence }: {
         [{source.marker}] {source.label}
       </h3>
       <p className="mono small">{source.id}</p>
-      <Checks segments={segments} marker={source.marker} />
+      <Checks segments={segments} />
       {source.source_type === "external" ? (
         <p>
           外部來源：{source.url ? <a href={source.url} target="_blank" rel="noreferrer noopener">{source.url}</a> : "沒有網址"}
