@@ -1,16 +1,24 @@
 // URL hash 路由：#/、#/chat、#/eval、#/kb/<kb>/docs/<doc>/pages/<pdf_page>[?chunk=<id>]、#/kb/<kb>/chunks/<id>、
-// #/kb/<kb>/search[?q=<問題>&k=<k>]
+// #/kb/<kb>/search[?q=<問題>&k=<k>]、#/overview、#/eval/research
+
+export type EvaluationDataset = "243" | "248";
+export type EvaluationView = "evaluation" | "eval" | "research";
 
 export type Route =
   | { name: "overview" }
   | { name: "chat" }
-  | { name: "eval" }
+  | { name: EvaluationView; dataset?: EvaluationDataset }
   | { name: "page"; kb: string; doc: string; page: number; chunk?: string }
   | { name: "chunk"; kb: string; chunk: string }
   | { name: "search"; kb: string; q?: string; k: number };
 
 export const DEFAULT_K = 5;
 const enc = encodeURIComponent;
+const evaluationPaths: Record<EvaluationView, string> = {
+  evaluation: "overview",
+  eval: "eval",
+  research: "eval/research",
+};
 
 export function formatRoute(route: Route): string {
   switch (route.name) {
@@ -18,8 +26,10 @@ export function formatRoute(route: Route): string {
       return "#/";
     case "chat":
       return "#/chat";
+    case "evaluation":
     case "eval":
-      return "#/eval";
+    case "research":
+      return "#/" + evaluationPaths[route.name] + (route.dataset ? "?dataset=" + route.dataset : "");
     case "page":
       return (
         `#/kb/${enc(route.kb)}/docs/${enc(route.doc)}/pages/${route.page}` +
@@ -46,7 +56,11 @@ export function parseRoute(hash: string): Route {
   try {
     const decoded = parts.map(decodeURIComponent);
     if (decoded.length === 1 && decoded[0] === "chat") return { name: "chat" };
-    if (decoded.length === 1 && decoded[0] === "eval") return { name: "eval" };
+    const view = (Object.keys(evaluationPaths) as EvaluationView[]).find(name => evaluationPaths[name] === decoded.join("/"));
+    if (view) {
+      const dataset = params.get("dataset");
+      return dataset === "243" || dataset === "248" ? { name: view, dataset } : { name: view };
+    }
     if (decoded.length === 6 && decoded[0] === "kb" && decoded[2] === "docs" && decoded[4] === "pages") {
       const page = Number(decoded[5]);
       if (!Number.isInteger(page) || page < 1) return { name: "overview" };

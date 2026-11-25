@@ -8,6 +8,7 @@ import refusalRaw from "../../../examples/ipas/eval/refusal-review-2026-11-18.js
 import refusalReparseRaw from "../../../examples/ipas/eval/refusal-review-reparse-2026-11-18.json";
 import evidenceRaw from "../../../examples/ipas/eval/retrieval-evidence-v2-2026-11-19.json";
 import testsetRaw from "../../../examples/ipas/eval/retrieval-testset-v1-2026-11-19.json";
+import type { EvaluationDataset } from "./route";
 
 export class EvalDataError extends Error {}
 
@@ -80,6 +81,41 @@ export function loadHeldout(raw: unknown = heldoutRaw): Heldout {
   checkRun(h.reparsed, file, "reparsed");
   return h;
 }
+
+const methodLabels = { bm25: "BM25", vector: "向量", hybrid: "混合" } as const;
+const methodKeys = ["bm25", "vector", "hybrid"] as const;
+const comparisonKeys = ["vector", "hybrid"] as const;
+
+export function loadHeldoutVersion(dataset: EvaluationDataset) {
+  const heldout = loadHeldout();
+  const revised = dataset === "248";
+  const run = revised ? heldout.reparsed : heldout.original;
+  const source = revised ? "data/evaluation/reparse-2026-11-18/combined.json"
+    : "data/evaluation/heldout-2026-11-18/summary.json";
+  const file = "heldout-summary-2026-11-18.json";
+  need(run.baseline === "bm25", file, "baseline");
+  const results = methodKeys.map(key => {
+    const method = run.methods[key];
+    need(method, file, `methods.${key}`);
+    return { ...method, key, label: methodLabels[key] };
+  });
+  const paired = comparisonKeys.map(key => {
+    const comparison = run.paired[key];
+    need(comparison, file, `paired.${key}`);
+    return { ...comparison, key, label: methodLabels[key] };
+  });
+  return {
+    dataset, date: heldout.date, setup: heldout.setup, results, paired,
+    source, sha: heldoutRaw.copied.sources[source],
+    version: revised ? "54cb88d（23 題補跑）" : heldout.setup.code_version,
+    baseline: results[0]!, hybrid: results[2]!, hybridComparison: paired[1]!,
+    description: revised
+      ? "225 題沿用、18 題修正切題、5 題新增切出。後兩者共 23 題補跑。"
+      : "原始保留題結果，含 3 題管線試跑。",
+  };
+}
+
+export type HeldoutVersion = ReturnType<typeof loadHeldoutVersion>;
 
 // ---- 檢索測試集 v1 ----
 

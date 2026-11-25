@@ -82,6 +82,9 @@ describe("route", () => {
     { name: "overview" },
     { name: "chat" },
     { name: "eval" },
+    { name: "eval", dataset: "243" },
+    { name: "evaluation", dataset: "248" },
+    { name: "research", dataset: "243" },
     { name: "search", kb: "ipas", k: 5 },
     { name: "search", kb: "ipas", q: "差分隱私 & 同態加密?", k: 12 },
     { name: "page", kb: "ipas", doc: "intermediate2", page: 172 },
@@ -93,6 +96,11 @@ describe("route", () => {
   });
   it("clamps an invalid k back to the default", () => {
     expect(parseRoute("#/kb/ipas/search?q=x&k=99")).toEqual({ name: "search", kb: "ipas", q: "x", k: 5 });
+  });
+  it("preserves the original document and evaluation entry points", () => {
+    expect(parseRoute("#/")).toEqual({ name: "overview" });
+    expect(parseRoute("#/eval?dataset=bad")).toEqual({ name: "eval" });
+    expect(formatRoute({ name: "eval" })).toBe("#/eval");
   });
   it("falls back to overview for invalid hashes", () => {
     for (const h of ["", "#/kb", "#/kb/ipas/docs/s1/pages/0", "#/kb/ipas/docs/s1/pages/x", "#/kb/%E0%A4%A/chunks/x"]) {
