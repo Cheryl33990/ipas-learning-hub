@@ -88,7 +88,19 @@ flowchart LR
 
 檔案索引可以單獨使用，也可以載入 PostgreSQL＋pgvector：資料庫負責向量距離查詢，BM25 與融合在 Python 執行。AnythingLLM 只當聊天介面，不需要上傳文件。HTTP 服務以 FastAPI 實作：`/v1` 保持 OpenAI 相容；`/api` 是唯讀的觀測 API，可查看文件版本、每頁的切塊與重疊範圍，以及 BM25／向量／RRF 三個分支的排名與分數；`/api/chat` 會邊生成邊送出未檢查的草稿，最後再送出引用檢查後的結果。schema 匯出在 [web/openapi.json](web/openapi.json)，之後的前端型別由它產生。用 Docker Compose 時，`--profile serve` 會一起啟動資料庫、vLLM 與 RAG 端點（見[操作手冊](docs/setup.md)）。模組位置、資料流與設計取捨見 [架構文件](docs/architecture.md)。
 
-**本專案開發的部分（由 AI 協助開發）**：文件解析與勘誤、版本化索引、檢索融合、引用檢查、領域 profile、OpenAI 相容端點與知識庫路由，以及 2026-11-25 起的全端化工作：FastAPI 後端、觀測 API、串流聊天端點，和規劃中的網頁前端（Vite＋React）。聊天 UI（AnythingLLM）、模型服務（vLLM）、嵌入模型（BGE-M3）與生成模型（Qwen3）都是第三方成果。
+### 網頁介面（RAG 可觀測性）
+
+`web/` 是 Vite＋React＋TypeScript 的單頁介面，用來看知識庫實際的樣子：文件總覽（版本、SHA-256、頁數、片段數、勘誤、embedding），以及單頁的 PDF 與片段並排。右側依字元範圍精確標出每個片段與重疊區；左側 PDF 用文字比對盡量標亮，對不上時會明寫「無法在 PDF 上對位」。開發時先啟動 serve（預設 127.0.0.1:8100），再執行：
+
+```sh
+cd web
+npm ci
+npm run dev   # http://127.0.0.1:5173，/api 與 /files 轉給 serve
+```
+
+API 型別由 `npm run gen:api` 從 [web/openapi.json](web/openapi.json) 產生。打包成由後端提供的靜態檔、聊天頁與檢索除錯頁屬於後續階段。
+
+**本專案開發的部分（由 AI 協助開發）**：文件解析與勘誤、版本化索引、檢索融合、引用檢查、領域 profile、OpenAI 相容端點與知識庫路由，以及 2026-11-25 起的全端化工作：FastAPI 後端、觀測 API、串流聊天端點，與網頁前端（Vite＋React，文件總覽與 PDF／片段並排）。聊天 UI（AnythingLLM）、模型服務（vLLM）、嵌入模型（BGE-M3）與生成模型（Qwen3）都是第三方成果。
 
 從[技術文件導覽](docs/README.md)可找到實作細節、切塊與 embedding 實驗、回答評估，以及 AI 協作案例。
 
@@ -127,7 +139,7 @@ flowchart LR
 
 混合比 BM25 高 5.3 個百分點，以題為單位的成對 bootstrap 95% 信賴區間為 +1.7 ~ +9.0；向量相對 BM25 的區間含 0。事後發現試題切題有誤（5 題被併入前一題、題組情境放錯位置），修正後補跑受影響的 23 題，合計 248 題：混合 87.9%、向量 83.5%、BM25 82.3%，混合比 BM25 高 5.6 個百分點（+2.4 ~ +9.7）。這是比對選項；另從混合答對題隨機抽 20 題人工判讀，理由正確 20 題，引用完全支持 18 題、部分支持 2 題（引用了主題相近但沒有直接說明該句的頁面）。樣本小且由作者本人判讀，也只用單一模型、單次執行。題目、判準、失敗分析與重跑方式見 [評估](docs/evaluation.md#保留題評估2026-11-18)。
 
-目前是可操作的本機原型，支援可擷取文字的 PDF。聊天為單輪。給 AnythingLLM 用的 `/v1` 串流仍在回答檢查完才送出整段文字，生成期間只送 SSE 心跳註解，所以畫面不會逐字出現；逐段草稿只有 `/api/chat` 提供，而且草稿沒有經過引用檢查，以最後的 `final` 事件為準。網頁前端尚未建立（第 2 階段）。知識庫路由決定檢索範圍，多人權限控制尚未實作。自有文件的回答品質與乾淨新機的完整安裝仍待驗證。見[評估與限制](docs/evaluation.md)。
+目前是可操作的本機原型，支援可擷取文字的 PDF。聊天為單輪。給 AnythingLLM 用的 `/v1` 串流仍在回答檢查完才送出整段文字，生成期間只送 SSE 心跳註解，所以畫面不會逐字出現；逐段草稿只有 `/api/chat` 提供，而且草稿沒有經過引用檢查，以最後的 `final` 事件為準。網頁介面目前只有文件總覽與 PDF／片段並排，要另外用 `npm run dev` 啟動；聊天頁、檢索除錯頁與打包還沒做。知識庫路由決定檢索範圍，多人權限控制尚未實作。自有文件的回答品質與乾淨新機的完整安裝仍待驗證。見[評估與限制](docs/evaluation.md)。
 
 ## 設計原則
 
@@ -143,7 +155,7 @@ flowchart LR
 
 ```text
 src/ipas_hub/       通用管線：檢索、RAG、profile、fetch、CLI、聊天與觀測 API 服務、離線示範
-web/                前端（第 2 階段建立）；目前只有 OpenAPI schema（openapi.json）
+web/                網頁介面（Vite＋React＋TypeScript）與 OpenAPI schema（openapi.json）
 examples/ipas/      iPAS 範例：來源設定、profile、自寫示範筆記、評估題組設定
 config/             聊天端點的知識庫路由
 tests/              合成資料單元測試、HTTP 路由測試、可選 pgvector 整合測試
@@ -154,7 +166,7 @@ docs/internal/      開發歷程、歷史驗證與 AI 協作紀錄（非閱讀�
 ## 驗證與資料安全
 
 - `uv run pytest` 執行全部測試；需要資料庫的測試在沒有 `PG_TEST_DSN` 時會略過。
-- GitHub Actions 在每個 PR 執行：`ruff check` 與 `ruff format --check`、pgvector 整合測試、離線示範（含只裝 numpy／pypdf 的環境）、OpenAPI schema 與程式一致、確認 `data/` 未被追蹤、容器內測試、建立執行映像與啟動檢查。
+- GitHub Actions 在每個 PR 執行：`ruff check` 與 `ruff format --check`、pgvector 整合測試、離線示範（含只裝 numpy／pypdf 的環境）、OpenAPI schema 與程式一致、前端（型別一致、型別檢查、Vitest、建置）、確認 `data/` 未被追蹤、容器內測試、建立執行映像與啟動檢查。
 - 測試只使用合成資料與替身模型，證明的是流程行為，不是回答品質。
 - 哪些資料不得進版控、執行時資料會流向哪裡，見 [SECURITY.md](SECURITY.md)。
 

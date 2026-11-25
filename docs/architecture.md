@@ -42,6 +42,18 @@ flowchart TD
 
 查詢時 `--kb` 決定知識庫範圍，`index_id` 指定資料版本。多工作區由固定 model 路由到庫及外搜政策；未知 model 拒絕。serve 啟動時載入版本，更新資料後須重啟才會使用新索引。
 
+### 網頁介面（`web/`）
+
+Vite＋React＋TypeScript 的單頁介面，只呼叫 `/api` 與 `/files`；型別由 openapi-typescript 從 `web/openapi.json` 產生，CI 會重新產生並比對。開發時由 Vite（127.0.0.1:5173）把請求轉給 serve。設計與測法見 [網頁前端設計](internal/project/design/web-ui.md)。
+
+| 畫面 | 內容 |
+|---|---|
+| 文件總覽 `#/` | 各知識庫的 index_id、檢索方法、切塊設定、embedding；每份文件的版本、SHA-256、頁數、片段數、PDF 頁範圍、勘誤、本機 PDF 是否可開 |
+| 頁面檢視 `#/kb/<kb>/docs/<doc>/pages/<n>` | 左邊 PDF（react-pdf），右邊整頁解析後文字。片段依字元範圍精確標亮，重疊區另外標色；PDF 用文字比對盡量標亮（完全／近似／無法對位，各片段都列出結果） |
+| 片段跳轉 `#/kb/<kb>/chunks/<id>` | 查出片段所在頁後轉到頁面檢視 |
+
+PDF 標亮只能盡量做到：字元範圍是相對於解析、正規化與套用勘誤後的頁面文字，和 PDF 文字層不是同一套座標。比對時兩邊都去掉空白並做 NFKC；勘誤替換過或項目符號字元不同的片段，常會退到用頭尾錨點的「近似對位」。
+
 ## 設計取捨
 
 | 決定 | 理由與代價 |
@@ -75,4 +87,4 @@ flowchart TD
 
 替換文字 PDF 只需來源 JSON（`parser: pdf`）與 profile，不需改程式或資料表，步驟見 [換成自己的資料](custom-data.md)。新格式需要 parser；新的外搜提供者需遵守 [WebSearch](../src/ipas_hub/websearch.py) 的回傳契約。改嵌入模型需重建索引，共用路由目前要求模型名稱、revision 與維度一致。
 
-共用契約與 profile 分離後，非 iPAS 領域的回答品質仍需用該領域的題目驗證。端點只處理最後一則使用者問題。`/v1` 串流仍在生成與檢查完成後才送出完整回答；`/api/chat` 的草稿未經引用檢查，以 `final` 事件為準，用戶端中途斷線時背景的模型呼叫仍會跑完。網頁前端尚未建立（路線見 [brief](internal/project/brief.md)）。知識庫路由不是使用者授權；目前僅供本機使用，無多人權限或負載驗收。詳細歷史設計保存在 [內部紀錄](internal/README.md)。
+共用契約與 profile 分離後，非 iPAS 領域的回答品質仍需用該領域的題目驗證。端點只處理最後一則使用者問題。`/v1` 串流仍在生成與檢查完成後才送出完整回答；`/api/chat` 的草稿未經引用檢查，以 `final` 事件為準，用戶端中途斷線時背景的模型呼叫仍會跑完。網頁介面目前只有文件總覽與頁面檢視，聊天頁、檢索除錯頁與打包見 [brief](internal/project/brief.md) 的路線。知識庫路由不是使用者授權；目前僅供本機使用，無多人權限或負載驗收。詳細歷史設計保存在 [內部紀錄](internal/README.md)。

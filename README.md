@@ -90,7 +90,19 @@ flowchart LR
 
 The file index can be used on its own or loaded into PostgreSQL + pgvector: the database handles vector distance queries, while BM25 and fusion run in Python. AnythingLLM is only the chat UI; no documents are uploaded to it. The HTTP service runs on FastAPI: `/v1` stays OpenAI-compatible, `/api` is a read-only observability API (document versions, the chunks and overlaps on each page, and the BM25 / vector / RRF rankings with scores), and `/api/chat` streams an unchecked draft while the model generates, followed by the citation-checked result. The schema is exported to [web/openapi.json](web/openapi.json), which the upcoming frontend will generate its types from. With Docker Compose, `--profile serve` starts the database, vLLM and the RAG endpoint together (see the [setup guide](docs/setup.md), Chinese). Module locations, data flow and design trade-offs are in the [architecture doc](docs/architecture.md) (Chinese).
 
-**Project-specific engineering (developed with AI assistance):** document parsing and errata, the versioned index, retrieval fusion, citation checking, domain profiles, the OpenAI-compatible endpoint and knowledge-base routing, plus the full-stack work started on 2026-11-25: the FastAPI backend, the observability API, the streaming chat endpoint and the planned web frontend (Vite + React). The chat UI (AnythingLLM), model server (vLLM), embedding model (BGE-M3) and generation model (Qwen3) are third-party work.
+### Web UI (RAG observability)
+
+`web/` is a Vite + React + TypeScript single-page app for looking at what the knowledge base actually contains: a document overview (version, SHA-256, pages, chunks, errata, embedding) and a page view with the PDF and its chunks side by side. The right side marks every chunk and overlap exactly by character range; the PDF on the left is highlighted on a best-effort basis by matching text, and says "cannot be located on the PDF" when matching fails. Start serve first (default 127.0.0.1:8100), then:
+
+```sh
+cd web
+npm ci
+npm run dev   # http://127.0.0.1:5173; /api and /files are proxied to serve
+```
+
+API types are generated from [web/openapi.json](web/openapi.json) with `npm run gen:api`. Serving the built app from the backend, the chat page and the retrieval debug page come in later phases.
+
+**Project-specific engineering (developed with AI assistance):** document parsing and errata, the versioned index, retrieval fusion, citation checking, domain profiles, the OpenAI-compatible endpoint and knowledge-base routing, plus the full-stack work started on 2026-11-25: the FastAPI backend, the observability API, the streaming chat endpoint and the web frontend (Vite + React: document overview and PDF / chunk side by side). The chat UI (AnythingLLM), model server (vLLM), embedding model (BGE-M3) and generation model (Qwen3) are third-party work.
 
 The [technical documentation index](docs/README.md) links to implementation details, chunking and embedding experiments, answer evaluation, and AI collaboration cases.
 
@@ -129,7 +141,7 @@ The evaluation scored answers against the official key for 243 iPAS questions fr
 
 Hybrid is 5.3 percentage points above BM25, with a paired per-question bootstrap 95% confidence interval of +1.7 to +9.0; the interval for vector vs. BM25 includes 0. A question-parsing bug was found afterwards (5 questions had been merged into the previous one, and question-group context was attached to the wrong question); after fixing it and rerunning the 23 affected questions, the total is 248 questions: hybrid 87.9%, vector 83.5%, BM25 82.3%, with hybrid 5.6 points above BM25 (+2.4 to +9.7). This compares chosen options only. Separately, 20 questions were randomly sampled from those hybrid answered correctly and reviewed by hand: the reasoning was correct in 20, and the citations fully supported the answer in 18 and partially in 2 (they cited a page on a related topic that did not directly state the sentence). The sample is small, it was reviewed by the author, and it uses a single model and a single run. Questions, criteria, failure analysis and how to rerun are in the [evaluation doc](docs/evaluation.md#保留題評估2026-11-18) (Chinese).
 
-This is a working local prototype for PDFs with extractable text. Chat handles one turn at a time. The `/v1` stream used by AnythingLLM still sends the whole text only after the answer has been checked (it sends SSE keep-alive comments while generating), so text does not appear word by word there; incremental drafts are only available from `/api/chat`, are not citation-checked, and are superseded by the final event. The web frontend does not exist yet (phase 2). Knowledge-base routing selects the documents to search. Multi-user access controls, answer quality on new documents, and complete installation on a clean machine are outside current verification. See the [evaluation and limitations](docs/evaluation.md) (Chinese).
+This is a working local prototype for PDFs with extractable text. Chat handles one turn at a time. The `/v1` stream used by AnythingLLM still sends the whole text only after the answer has been checked (it sends SSE keep-alive comments while generating), so text does not appear word by word there; incremental drafts are only available from `/api/chat`, are not citation-checked, and are superseded by the final event. The web UI currently has only the document overview and the PDF / chunk view, started separately with `npm run dev`; the chat page, retrieval debug page and packaging are not done yet. Knowledge-base routing selects the documents to search. Multi-user access controls, answer quality on new documents, and complete installation on a clean machine are outside current verification. See the [evaluation and limitations](docs/evaluation.md) (Chinese).
 
 ## Design principles
 
@@ -145,7 +157,7 @@ This is a working local prototype for PDFs with extractable text. Chat handles o
 
 ```text
 src/ipas_hub/       Generic pipeline: retrieval, RAG, profiles, fetch, CLI, chat and observability API server, offline demo
-web/                Frontend (phase 2); for now only the OpenAPI schema (openapi.json)
+web/                Web UI (Vite + React + TypeScript) and the OpenAPI schema (openapi.json)
 examples/ipas/      iPAS example: source config, profile, author-written demo notes, eval sets
 config/             Knowledge-base routing for the chat endpoint
 tests/              Unit tests on synthetic data, HTTP routing tests, optional pgvector integration tests
@@ -156,7 +168,7 @@ docs/internal/      Development history, past validation and AI-collaboration re
 ## Verification and data safety
 
 - `uv run pytest` runs all tests; tests that need a database are skipped when `PG_TEST_DSN` is not set.
-- GitHub Actions runs on every PR: `ruff check` and `ruff format --check`, pgvector integration tests, the offline demo (also in an environment with only numpy / pypdf), a check that web/openapi.json matches the code, a check that `data/` is not tracked, in-container tests, and building and smoke-starting the runtime image.
+- GitHub Actions runs on every PR: `ruff check` and `ruff format --check`, pgvector integration tests, the offline demo (also in an environment with only numpy / pypdf), a check that web/openapi.json matches the code, the frontend (generated types, type check, Vitest, build), a check that `data/` is not tracked, in-container tests, and building and smoke-starting the runtime image.
 - Tests use only synthetic data and stand-in models: they prove pipeline behavior, not answer quality.
 - What must never be committed, and where runtime data goes, is described in [SECURITY.md](SECURITY.md) (Chinese).
 
