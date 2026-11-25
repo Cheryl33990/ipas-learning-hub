@@ -78,9 +78,12 @@ The demo prints six scenarios, including a repaired citation, a refusal, and a r
 flowchart LR
     PDF[PDF + source config] --> Index[Parse / chunk / versioned index]
     Index --> Search[BM25 + vector + RRF]
-    UI[CLI / AnythingLLM] -->|/v1 OpenAI-compatible| Route[Knowledge-base routing]
-    Obs[Observability API /api] --> Route
-    Index --> Obs
+    CLI[CLI] --> Route[Knowledge-base routing]
+    AnythingLLM -->|/v1| Route
+    UI[React workspace] -->|/api/chat| Route
+    UI -->|/api/kb and /files| Evidence[Documents, retrieval and PDF evidence]
+    Index --> Evidence
+    Eval[Versioned evaluation summaries] --> UI
     Route --> Search
     Profile[Domain profile] --> LLM
     Search --> LLM[Local vLLM]
@@ -88,11 +91,20 @@ flowchart LR
     LLM --> Answer[Citation check + answer + PDF links]
 ```
 
-The file index can be used on its own or loaded into PostgreSQL + pgvector: the database handles vector distance queries, while BM25 and fusion run in Python. AnythingLLM is only the chat UI; no documents are uploaded to it. The HTTP service runs on FastAPI: `/v1` stays OpenAI-compatible, `/api` is a read-only observability API (document versions, the chunks and overlaps on each page, and the BM25 / vector / RRF rankings with scores), and `/api/chat` streams an unchecked draft while the model generates, followed by the citation-checked result. The schema is exported to [web/openapi.json](web/openapi.json), which the upcoming frontend will generate its types from. With Docker Compose, `--profile serve` starts the database, vLLM and the RAG endpoint together (see the [setup guide](docs/setup.md), Chinese). Module locations, data flow and design trade-offs are in the [architecture doc](docs/architecture.md) (Chinese).
+The file index can be used on its own or loaded into PostgreSQL + pgvector. PostgreSQL handles vector distances, while BM25 and fusion run in Python. FastAPI exposes the OpenAI-compatible `/v1` endpoints for clients such as AnythingLLM, read-only knowledge-base endpoints under `/api/kb`, and the native chat stream at `/api/chat`. The React client generates its API types from [web/openapi.json](web/openapi.json). Docker Compose can start PostgreSQL, vLLM and the RAG endpoint together via `--profile serve`. [Setup guide](docs/setup.md) · [Architecture](docs/architecture.md) (Chinese)
 
 ### Web UI (RAG observability)
 
-`web/` is a Vite + React + TypeScript single-page app for looking at what the knowledge base actually contains: a document overview (version, SHA-256, pages, chunks, errata, embedding) a page view with the PDF and its chunks side by side, and a chat page (`#/chat`): the draft appears while the model generates, labeled as not citation-checked, and is replaced by the checked answer; clicking `[教材N]` shows that sentence's lexical and model checks and the chunk on the original PDF page. There is also a retrieval debug page (BM25 / vector / RRF side by side, marking chunks found by only one branch) and an evaluation dashboard (reads the committed summaries in `examples/ipas/eval/`, including the 243 / 248-question results in the evaluation section below). In the page view, the right side marks every chunk and overlap exactly by character range; the PDF on the left is highlighted on a best-effort basis by matching text, and says "cannot be located on the PDF" when matching fails. Start serve first (default 127.0.0.1:8100), then:
+The Vite + React + TypeScript workspace provides these entry points:
+
+| View | What you can do |
+| --- | --- |
+| Evaluation overview `#/overview` and comparison `#/eval` | Compare accuracy, paired confidence intervals, outcomes and latency against BM25. The 248-question supplement is the default, and the original 243-question dataset is available separately. Both come from versioned summaries in `examples/ipas/eval/`. Open `#/eval/research` for the research dashboard. |
+| Documents `#/` and evidence | Search by name or ID, inspect the version and index settings, then open a PDF page or jump by chunk ID. The evidence workspace shows parsed text and overlaps alongside the PDF, with exact, approximate or unmatched PDF alignment. Returning restores the selected page or the previous search, scroll and focus. |
+| Retrieval debugging `#/kb/<kb>/search` | Compare BM25, vector and RRF ranks, then open the source page and chunk. |
+| RAG chat `#/chat` | Read the streaming draft and checked final answer. The inspector shows citation checks, retrieved chunks and event timings measured by the browser. Open a citation in the evidence workspace and return to the same chat position. You can resend an interrupted question. Stopping display closes the browser connection while the backend may continue generating. |
+
+Start serve (default `127.0.0.1:8100`), then start Vite and open the [local evaluation overview](http://127.0.0.1:5173/#/overview).
 
 ```sh
 cd web

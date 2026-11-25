@@ -76,21 +76,33 @@ uv run --no-sync python -m ipas_hub.demo
 flowchart LR
     PDF[PDF + 來源設定] --> Index[解析 / 切塊 / 版本化索引]
     Index --> Search[BM25 + 向量 + RRF]
-    UI[CLI / AnythingLLM] -->|/v1 OpenAI 相容| Route[知識庫路由]
-    Obs[觀測 API /api] --> Route
+    CLI[CLI] --> Route[知識庫路由]
+    AnythingLLM -->|/v1| Route
+    UI[React 工作台] -->|/api/chat| Route
+    UI -->|/api/kb 與 /files| Evidence[文件、檢索與 PDF 證據]
+    Index --> Evidence
+    Eval[版控評估彙總] --> UI
     Route --> Search
     Profile[領域 profile] --> LLM
     Search --> LLM[本機 vLLM]
     Web[可選維基百科] --> LLM
     LLM --> Answer[引用檢查 + 回答 + PDF 連結]
-    Index --> Obs
 ```
 
-檔案索引可以單獨使用，也可以載入 PostgreSQL＋pgvector：資料庫負責向量距離查詢，BM25 與融合在 Python 執行。AnythingLLM 只當聊天介面，不需要上傳文件。HTTP 服務以 FastAPI 實作：`/v1` 保持 OpenAI 相容；`/api` 是唯讀的觀測 API，可查看文件版本、每頁的切塊與重疊範圍，以及 BM25／向量／RRF 三個分支的排名與分數；`/api/chat` 會邊生成邊送出未檢查的草稿，最後再送出引用檢查後的結果。schema 匯出在 [web/openapi.json](web/openapi.json)，之後的前端型別由它產生。用 Docker Compose 時，`--profile serve` 會一起啟動資料庫、vLLM 與 RAG 端點（見[操作手冊](docs/setup.md)）。模組位置、資料流與設計取捨見 [架構文件](docs/architecture.md)。
+檔案索引可以單獨使用，也可以載入 PostgreSQL＋pgvector。資料庫負責向量距離查詢，BM25 與融合在 Python 執行。FastAPI 提供給 AnythingLLM 等客戶端的 OpenAI 相容 `/v1`、唯讀的 `/api/kb` 知識庫端點，以及正式聊天串流 `/api/chat`。React 前端從 [web/openapi.json](web/openapi.json) 產生 API 型別。Docker Compose 的 `--profile serve` 可一起啟動資料庫、vLLM 與 RAG 端點。[操作手冊](docs/setup.md) · [架構文件](docs/architecture.md)
 
 ### 網頁介面（RAG 可觀測性）
 
-`web/` 是 Vite＋React＋TypeScript 的單頁介面，用來看知識庫實際的樣子：文件總覽（版本、SHA-256、頁數、片段數、勘誤、embedding），單頁的 PDF 與片段並排，以及聊天頁（`#/chat`）：草稿邊生成邊顯示並標明「未經引用檢查」，完成後換成檢查過的回答；點 `[教材N]` 會在右側顯示該句的字詞與模型核對結果，以及 PDF 原頁上的片段。另有檢索除錯頁（BM25／向量／RRF 三欄對照，標出只被單一分支撈到的片段）與評估儀表板（讀 `examples/ipas/eval/` 的已版控彙總，包含下方評估一節的 243／248 題結果）。頁面檢視的右側依字元範圍精確標出每個片段與重疊區；左側 PDF 用文字比對盡量標亮，對不上時會明寫「無法在 PDF 上對位」。開發時先啟動 serve（預設 127.0.0.1:8100），再執行：
+Vite＋React＋TypeScript 工作台提供下列入口。
+
+| 畫面 | 可以完成的操作 |
+| --- | --- |
+| 評估總覽 `#/overview`、實驗比較 `#/eval` | 比較三種方法的選項答對率、相對 BM25 的成對信賴區間、結果分布與延遲。預設為補充版 248 題，可切到原始 243 題。兩版均來自 `examples/ipas/eval/` 的版控彙總。研究儀表板位於 `#/eval/research`。 |
+| 文件管理 `#/` 與證據工作區 | 用文件名稱或 ID 搜尋，查看版本及索引設定，再依實體頁序或片段 ID 開啟。PDF 與解析文字並列，呈現片段重疊與完全、近似或無法對位。返回時恢復原選頁，或恢復搜尋、捲動與焦點。 |
+| 檢索除錯 `#/kb/<kb>/search` | 對照 BM25、向量與 RRF 的排名，開啟來源頁和片段。 |
+| RAG 聊天 `#/chat` | 查看串流草稿和核對後的最終回答。檢查器提供引用判定、檢索結果及瀏覽器量到的事件時間。可從引用進入證據工作區再回到原操作位置，也能重送中斷的問題。停止顯示會關閉瀏覽器連線，後端可能仍在生成。 |
+
+先啟動 serve（預設 `127.0.0.1:8100`），再啟動 Vite 並開啟 [本機評估總覽](http://127.0.0.1:5173/#/overview)。
 
 ```sh
 cd web
