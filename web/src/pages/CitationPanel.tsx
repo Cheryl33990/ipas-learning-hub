@@ -1,8 +1,5 @@
-import { api, unwrap, useLoad } from "../api/client";
 import type { Segment, Source } from "../lib/chat";
-import { formatRoute } from "../lib/route";
-import { PagePanes } from "./PagePanes";
-import { ErrorBox } from "./parts";
+import { ChunkInspector } from "./ChunkInspector";
 
 const VERDICT: Record<string, string> = {
   supported: "直接支持",
@@ -58,34 +55,6 @@ function Checks({ segments, marker }: { segments: Segment[]; marker: string }) {
   );
 }
 
-function TextbookSource({ kb, source }: { kb: string; source: Source }) {
-  const detail = useLoad(
-    () => unwrap(api.GET("/api/kb/{kb}/chunks/{chunk_id}", { params: { path: { kb, chunk_id: source.id } } })),
-    [kb, source.id],
-  );
-  if (detail.state === "loading") return <p className="muted">載入片段…</p>;
-  if (detail.state === "error") return <ErrorBox error={detail.error} />;
-  const { chunk, page } = detail.data;
-  return (
-    <>
-      <p className="small">
-        <a href={formatRoute({ name: "chunk", kb, chunk: chunk.id })}>在頁面檢視開啟</a>
-        {chunk.range && (
-          <span className="muted">
-            {" "}
-            頁內字元 [{chunk.range.start}, {chunk.range.end})
-          </span>
-        )}
-      </p>
-      {page ? (
-        <PagePanes page={page} selected={chunk.id} layout="stack" />
-      ) : (
-        <p className="notice">此索引沒有記錄片段的 PDF 頁；片段文字：{chunk.text}</p>
-      )}
-    </>
-  );
-}
-
 export function CitationPanel({ kb, citation }: { kb?: string; citation?: Citation }) {
   if (!citation) return <p className="muted">點回答中的 [教材N]／[外部N] 查看來源、核對結果與 PDF 原頁。</p>;
   const { source, segments } = citation;
@@ -102,7 +71,7 @@ export function CitationPanel({ kb, citation }: { kb?: string; citation?: Citati
           {source.license && <span className="small muted">（授權 {source.license}，回答是模型改寫，非原文）</span>}
         </p>
       ) : kb ? (
-        <TextbookSource kb={kb} source={source} />
+        <ChunkInspector kb={kb} chunkId={source.id} />
       ) : (
         <p className="notice">找不到這個模型對應的知識庫，無法開啟片段。</p>
       )}

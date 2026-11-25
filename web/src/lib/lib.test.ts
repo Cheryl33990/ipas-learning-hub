@@ -81,12 +81,18 @@ describe("route", () => {
   const routes: Route[] = [
     { name: "overview" },
     { name: "chat" },
+    { name: "eval" },
+    { name: "search", kb: "ipas", k: 5 },
+    { name: "search", kb: "ipas", q: "差分隱私 & 同態加密?", k: 12 },
     { name: "page", kb: "ipas", doc: "intermediate2", page: 172 },
     { name: "page", kb: "ipas", doc: "s1", page: 9, chunk: "s1:3-1:0" },
     { name: "chunk", kb: "labor-law", chunk: "law:12:1" },
   ];
   it("round-trips", () => {
     for (const r of routes) expect(parseRoute(formatRoute(r))).toEqual(r);
+  });
+  it("clamps an invalid k back to the default", () => {
+    expect(parseRoute("#/kb/ipas/search?q=x&k=99")).toEqual({ name: "search", kb: "ipas", q: "x", k: 5 });
   });
   it("falls back to overview for invalid hashes", () => {
     for (const h of ["", "#/kb", "#/kb/ipas/docs/s1/pages/0", "#/kb/ipas/docs/s1/pages/x", "#/kb/%E0%A4%A/chunks/x"]) {

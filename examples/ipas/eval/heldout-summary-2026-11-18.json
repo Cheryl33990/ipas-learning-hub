@@ -1,0 +1,300 @@
+{
+  "name": "保留題評估彙總（官方試題，選項自動比對）",
+  "date": "2026-11-18",
+  "description": "只含彙總數字與試卷代號，不含題目、選項或教材原文。逐題結果與題目留在不進版控的 data/evaluation。方法與限制見 docs/evaluation.md 的「保留題評估」。",
+  "copied": {
+    "date": "2026-11-25",
+    "by": "AI 協助，使用者同意複製彙總",
+    "sources": {
+      "data/evaluation/heldout-2026-11-18/summary.json": "82189d1980c8744568f7c4c945eb235f3fafb531f137da69593c7242d99180b4",
+      "data/evaluation/reparse-2026-11-18/combined.json": "ef00e9ad85f9bd2dc383746692c0903706d533d6b5a5eac5057311d67b9bc439"
+    }
+  },
+  "setup": {
+    "index_id": "ce5090f4da274f3e80ce91701e0dae39948674a58e6485de4e69d54ada96a5cc",
+    "llm": {
+      "base_url": "http://127.0.0.1:8000/v1",
+      "model": "qwen3-vl-8b-fp8",
+      "remote": false
+    },
+    "prompt_sha256": "b9e2e2a74cc477ec9d2cd008779dc00865358ad661d9e848def4864832991351",
+    "code_version": "c82fcb1a007f2aba06fdf2ad9332fbdf18f2e05c+dirty",
+    "methods": [
+      "bm25",
+      "vector",
+      "hybrid"
+    ]
+  },
+  "original": {
+    "cases": 243,
+    "baseline": "bm25",
+    "methods": {
+      "bm25": {
+        "n": 243,
+        "correct": 199,
+        "wrong": 5,
+        "no_choice": 0,
+        "insufficient": 37,
+        "error": 2,
+        "accuracy": 0.8189,
+        "same_subject_top5": 0.7695,
+        "retrieval_ms_p50": 21.09,
+        "retrieval_ms_p95": 30.35,
+        "llm_ms_p50": 6795.2,
+        "llm_ms_p95": 10433.6,
+        "by_paper": {
+          "b115-2-s1": {
+            "n": 49,
+            "accuracy": 0.8776
+          },
+          "b115-2-s2": {
+            "n": 49,
+            "accuracy": 0.7347
+          },
+          "i115-1-s1": {
+            "n": 49,
+            "accuracy": 0.8776
+          },
+          "i115-1-s2": {
+            "n": 48,
+            "accuracy": 0.7917
+          },
+          "i115-1-s3": {
+            "n": 48,
+            "accuracy": 0.8125
+          }
+        }
+      },
+      "vector": {
+        "n": 243,
+        "correct": 204,
+        "wrong": 11,
+        "no_choice": 2,
+        "insufficient": 24,
+        "error": 2,
+        "accuracy": 0.8395,
+        "same_subject_top5": 0.7119,
+        "retrieval_ms_p50": 244.93,
+        "retrieval_ms_p95": 361.71,
+        "llm_ms_p50": 7063.5,
+        "llm_ms_p95": 11163.9,
+        "by_paper": {
+          "b115-2-s1": {
+            "n": 49,
+            "accuracy": 0.898
+          },
+          "b115-2-s2": {
+            "n": 49,
+            "accuracy": 0.8163
+          },
+          "i115-1-s1": {
+            "n": 49,
+            "accuracy": 0.9184
+          },
+          "i115-1-s2": {
+            "n": 48,
+            "accuracy": 0.75
+          },
+          "i115-1-s3": {
+            "n": 48,
+            "accuracy": 0.8125
+          }
+        }
+      },
+      "hybrid": {
+        "n": 243,
+        "correct": 212,
+        "wrong": 8,
+        "no_choice": 0,
+        "insufficient": 22,
+        "error": 1,
+        "accuracy": 0.8724,
+        "same_subject_top5": 0.7407,
+        "retrieval_ms_p50": 241.9,
+        "retrieval_ms_p95": 356.07,
+        "llm_ms_p50": 7149.1,
+        "llm_ms_p95": 10908.6,
+        "by_paper": {
+          "b115-2-s1": {
+            "n": 49,
+            "accuracy": 0.9388
+          },
+          "b115-2-s2": {
+            "n": 49,
+            "accuracy": 0.8367
+          },
+          "i115-1-s1": {
+            "n": 49,
+            "accuracy": 0.9184
+          },
+          "i115-1-s2": {
+            "n": 48,
+            "accuracy": 0.8125
+          },
+          "i115-1-s3": {
+            "n": 48,
+            "accuracy": 0.8542
+          }
+        }
+      }
+    },
+    "paired": {
+      "vector": {
+        "improved": 16,
+        "regressed": 11,
+        "same": 216,
+        "accuracy_diff": 0.0206,
+        "accuracy_diff_ci95": [
+          -0.0206,
+          0.0617
+        ]
+      },
+      "hybrid": {
+        "improved": 17,
+        "regressed": 4,
+        "same": 222,
+        "accuracy_diff": 0.0535,
+        "accuracy_diff_ci95": [
+          0.0165,
+          0.0905
+        ]
+      }
+    }
+  },
+  "reparsed": {
+    "cases": 248,
+    "baseline": "bm25",
+    "methods": {
+      "bm25": {
+        "n": 248,
+        "correct": 204,
+        "wrong": 5,
+        "no_choice": 0,
+        "insufficient": 37,
+        "error": 2,
+        "accuracy": 0.8226,
+        "same_subject_top5": 0.7702,
+        "retrieval_ms_p50": 20.72,
+        "retrieval_ms_p95": 30.55,
+        "llm_ms_p50": 6795.2,
+        "llm_ms_p95": 10460.9,
+        "by_paper": {
+          "b115-2-s1": {
+            "n": 49,
+            "accuracy": 0.8776
+          },
+          "b115-2-s2": {
+            "n": 49,
+            "accuracy": 0.7347
+          },
+          "i115-1-s1": {
+            "n": 50,
+            "accuracy": 0.88
+          },
+          "i115-1-s2": {
+            "n": 50,
+            "accuracy": 0.78
+          },
+          "i115-1-s3": {
+            "n": 50,
+            "accuracy": 0.84
+          }
+        }
+      },
+      "vector": {
+        "n": 248,
+        "correct": 207,
+        "wrong": 11,
+        "no_choice": 2,
+        "insufficient": 26,
+        "error": 2,
+        "accuracy": 0.8347,
+        "same_subject_top5": 0.7258,
+        "retrieval_ms_p50": 245.03,
+        "retrieval_ms_p95": 403.01,
+        "llm_ms_p50": 6972.2,
+        "llm_ms_p95": 11163.9,
+        "by_paper": {
+          "b115-2-s1": {
+            "n": 49,
+            "accuracy": 0.898
+          },
+          "b115-2-s2": {
+            "n": 49,
+            "accuracy": 0.8163
+          },
+          "i115-1-s1": {
+            "n": 50,
+            "accuracy": 0.92
+          },
+          "i115-1-s2": {
+            "n": 50,
+            "accuracy": 0.76
+          },
+          "i115-1-s3": {
+            "n": 50,
+            "accuracy": 0.78
+          }
+        }
+      },
+      "hybrid": {
+        "n": 248,
+        "correct": 218,
+        "wrong": 11,
+        "no_choice": 0,
+        "insufficient": 18,
+        "error": 1,
+        "accuracy": 0.879,
+        "same_subject_top5": 0.7339,
+        "retrieval_ms_p50": 243.32,
+        "retrieval_ms_p95": 400.06,
+        "llm_ms_p50": 7140.4,
+        "llm_ms_p95": 10908.6,
+        "by_paper": {
+          "b115-2-s1": {
+            "n": 49,
+            "accuracy": 0.9388
+          },
+          "b115-2-s2": {
+            "n": 49,
+            "accuracy": 0.8367
+          },
+          "i115-1-s1": {
+            "n": 50,
+            "accuracy": 0.92
+          },
+          "i115-1-s2": {
+            "n": 50,
+            "accuracy": 0.84
+          },
+          "i115-1-s3": {
+            "n": 50,
+            "accuracy": 0.86
+          }
+        }
+      }
+    },
+    "paired": {
+      "vector": {
+        "improved": 16,
+        "regressed": 13,
+        "same": 219,
+        "accuracy_diff": 0.0121,
+        "accuracy_diff_ci95": [
+          -0.0282,
+          0.0524
+        ]
+      },
+      "hybrid": {
+        "improved": 18,
+        "regressed": 4,
+        "same": 226,
+        "accuracy_diff": 0.0565,
+        "accuracy_diff_ci95": [
+          0.0242,
+          0.0968
+        ]
+      }
+    }
+  }
+}

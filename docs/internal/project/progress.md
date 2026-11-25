@@ -6,6 +6,36 @@ updated: 2026-11-25
 
 # 進度與接手
 
+目前階段與前進判斷（2026-11-25，全端化第 4 階段，PR #44 交付）：使用者確認中、英文 README 的保留題成對差與 95% 信賴區間應與儀表板使用相同的兩位小數，並授權更新後合併。原提交 `c15ef60` 的 CI run `45555277926` 已通過。這次以版控的保留題彙總和儀表板同一套格式對照兩份 README，再以更新後提交的 CI 確認可合併。
+
+- 本機核對兩份 README 與保留題彙總，243 題為 +5.35（+1.65～+9.05），248 題為 +5.65（+2.42～+9.68）。`npm.cmd --prefix web test` 23 項通過，`git diff --check` 通過。下一步是在 GitHub 確認新版 CI 兩個 job，通過後合併。
+
+目前階段與前進判斷（2026-11-25，全端化第 4 階段：檢索除錯頁與評估儀表板，開始）：第 3 階段已依使用者指示以 PR #43 merge 到 main（`66ea41e`），merge 前 CI 兩個 job 都通過；vLLM 已依指示停止（Exited 0）。第 4 階段範圍與儀表板資料來源（複製 243／248 題彙總進 examples）寫在 [brief](brief.md)，設計與測法見 [檢索除錯與評估設計](design/web-retrieval-eval.md)。branch `feat/web-retrieval-eval`。目前階段：設計與測試規劃完成，進入實作。
+
+目前階段與前進判斷（2026-11-25，全端化第 4 階段，實作與本機驗證）：目前階段是「實作」，有可審查的 diff，尚未 commit。被測版本是 `feat/web-retrieval-eval`（基於 `66ea41e`）的未提交工作樹。
+
+- **新增的彙總檔：** `examples/ipas/eval/heldout-summary-2026-11-18.json`，由 `data/evaluation/heldout-2026-11-18/summary.json` 與 `reparse-2026-11-18/combined.json` 的 `combined` 部分組成。另外加上 `meta.json` 的索引、模型、prompt 與程式版本，並在檔內記錄來源的 SHA-256。
+  - 複製前已檢查：只有數字與試卷代號，沒有 12 字以上的連續中文，也沒有題目或選項原文；逐題的 `before_after` 與 `rerun_cases` 沒有複製。
+  - 與 README 一致：243 題 BM25／向量／混合分別為 81.9%／84.0%／87.2%，248 題為 82.3%／83.5%／87.9%。
+  - 成對差的原始值是 0.0535（CI 0.0165～0.0905）。README 四捨五入寫成 +5.3（+1.7～+9.0），所以儀表板改用兩位小數顯示 +5.35（+1.65～+9.05），避免兩邊看起來不一致；Vitest 也直接鎖住原始值。
+- **前端新增：**
+  - `lib/align.ts`（三欄對齊）、`lib/evalData.ts`（匯入 examples JSON 的型別守衛、彙總與格式化）；
+  - `pages/SearchPage.tsx`、`EvalPage.tsx`、`ChunkInspector.tsx`（由引用面板抽出共用）；
+  - 路由 `#/kb/<kb>/search?q=&k=`、`#/eval`，導覽列加上「檢索除錯」「評估」；
+  - `vite.config.ts` 的 `server.fs.allow` 只開放 `examples/ipas/eval`。
+  - 後端與 `web/openapi.json` 都沒有改。
+- **自動檢查：** Vitest 23 passed（新增三欄對齊、儀表板數字等於 README／evaluation.md、缺欄位時明確失敗、搜尋路由）；typecheck 與 build 通過；pytest 232 passed、8 skipped。
+- **實際操作：** serve 用 `--store file`、hybrid、索引 `ce5090f4da27…`；Vite 5173；headless Chrome＋DevTools Protocol。
+  - 檢索除錯頁問「差分隱私與同態加密的差異」，k=8：
+    - 三欄各 8 筆，chunk_id 序列與直接呼叫 `/api/kb/ipas/search` 完全相同；
+    - BM25 與向量重疊 4 個；
+    - BM25 第 3 名 `subject2:3-47:1` 只在 BM25 出現，也沒有進入 RRF 前 8 名；
+    - 點選後開啟 PDF 第 53 頁，顯示「PDF 上完全對位」。
+    - 操作中修正：點選後的 PDF 用直排版面，在寬畫面上被放得太大，改成左右並排。
+  - 評估儀表板：六個區塊都顯示，沒有錯誤。243 題表格逐欄等於 evaluation.md（BM25 199／5／37／0／2、81.9%、77.0%、21／30 ms、6.8／10.4 s），合成負例被模型標出 67.0%、被字詞核對標出 54.3%。
+    - 操作中修正：檢索測試集最後一欄原本寫「完整題數差」，實際是完整率差（百分點），已改名。
+- **未驗證：** 實際的滑鼠懸停（只用程式點選）、沒有向量時的單欄畫面、深色模式與手機寬度。
+
 目前階段與前進判斷（2026-11-25，全端化第 3 階段：聊天頁與引用面板，開始）：第 2 階段已依使用者指示以 PR #42 merge 到 main（`b8a1ec0`），merge 前 CI 兩個 job 都通過。第 3 階段範圍與驗收方式（記憶體內紀錄、替身串流＋真實 vLLM）由使用者確認，寫在 [brief](brief.md)。設計與測法見 [網頁聊天頁設計](design/web-chat.md)。branch `feat/web-chat`。目前階段：設計與測試規劃完成，進入實作。
 
 目前階段與前進判斷（2026-11-25，全端化第 3 階段，實作與替身驗證）：目前階段是「實作」，有可審查的 diff，尚未 commit。被測版本是 `feat/web-chat`（基於 `b8a1ec0`）的未提交工作樹。

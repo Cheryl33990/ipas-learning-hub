@@ -42,6 +42,8 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: { "/api": target, "/files": target },
+    // 評估儀表板在建置時匯入 repo 內 examples/ipas/eval/ 的已版控 JSON；只開放這個資料夾，不開放 data/
+    fs: { allow: [".", "../examples/ipas/eval"] },
   },
   test: { environment: "node", include: ["src/**/*.test.ts"] },
 });
