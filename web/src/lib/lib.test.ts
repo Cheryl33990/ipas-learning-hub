@@ -80,6 +80,7 @@ describe("pdfMatch", () => {
 describe("route", () => {
   const routes: Route[] = [
     { name: "overview" },
+    { name: "chat" },
     { name: "page", kb: "ipas", doc: "intermediate2", page: 172 },
     { name: "page", kb: "ipas", doc: "s1", page: 9, chunk: "s1:3-1:0" },
     { name: "chunk", kb: "labor-law", chunk: "law:12:1" },

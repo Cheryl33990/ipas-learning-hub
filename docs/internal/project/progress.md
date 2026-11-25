@@ -6,6 +6,40 @@ updated: 2026-11-25
 
 # 進度與接手
 
+目前階段與前進判斷（2026-11-25，全端化第 3 階段：聊天頁與引用面板，開始）：第 2 階段已依使用者指示以 PR #42 merge 到 main（`b8a1ec0`），merge 前 CI 兩個 job 都通過。第 3 階段範圍與驗收方式（記憶體內紀錄、替身串流＋真實 vLLM）由使用者確認，寫在 [brief](brief.md)。設計與測法見 [網頁聊天頁設計](design/web-chat.md)。branch `feat/web-chat`。目前階段：設計與測試規劃完成，進入實作。
+
+目前階段與前進判斷（2026-11-25，全端化第 3 階段，實作與替身驗證）：目前階段是「實作」，有可審查的 diff，尚未 commit。被測版本是 `feat/web-chat`（基於 `b8a1ec0`）的未提交工作樹。
+
+- **新增：**
+  - `ipas_hub.devllm`：替身 LLM，只用標準函式庫，只綁 127.0.0.1。
+  - `web/src/lib/sse.ts`、`lib/chat.ts`、`api/chat.ts`、`pages/ChatPage.tsx`、`CitationPanel.tsx`。
+  - 頁面元件抽成 `PagePanes.tsx`，頁面檢視與引用面板共用。
+  - 後端 API 沒改，`web/openapi.json` 不變。
+- **自動檢查：**
+  - pytest 232 passed、8 skipped（新增 `tests/test_devllm.py` 7 個，含接上真正的 `cli.chat_stream` → `rag.answer` 時，正常與 retry 的事件順序）。
+  - ruff、`cli openapi --check`、demo 通過。
+  - Vitest 16 passed（新增 SSE 解析：任意位置切開、註解、`\r\n`；狀態轉換：正常、retry 清草稿、error 後忽略、停止）。
+  - 前端 typecheck 與 build 通過。
+- **替身 LLM 實際操作：**
+  - 環境：serve 用 `--store file`，索引 `ce5090f4da27…`（hybrid），`--web none`，profile iPAS，`LLM_BASE_URL=http://127.0.0.1:8009/v1`；替身 `--delay 0.03`；`npm run dev`。
+  - 操作方式：用 headless Chrome＋DevTools Protocol 腳本（session scratchpad 的 `cdp_chat.mjs`）填問題、按送出、每 0.5 秒記錄階段、點第一個引用並截圖。
+  - 正常：檢索 1.0 s → 第一段草稿 2.5 s（灰色、標明未經檢查）→ 檢查與完成 6.9 s；`[教材1]`、`[教材2]` 可點。引用面板顯示來源、字詞核對（替身是合成句，所以標記重疊低，符合預期）、模型核對「直接支持」、PDF 第 172 頁標亮與「PDF 上完全對位」。
+  - retry：3.1 s 丟棄第一份草稿，顯示原因「引用了 evidence 中不存在的 id：dev:0-0:9」，重新生成，8.9 s 完成，標示修正 1 次。
+  - 失敗（替身回 HTTP 500）：0.1 s 結束，顯示「⚠ 無法產生有依據的解答…HTTP 500」，沒有顯示成回答。
+  - 三題在同一個分頁依序保留，確認紀錄留在記憶體。
+  - 操作中修正：引用面板把重疊比例重複顯示了兩次。
+- **真實 vLLM（使用者 2026-11-25 同意後執行）：**
+  - 資源：啟動前 GPU 可用 14,095 MiB、RAM 17.5 GB。只看這次啟動的 log（`--since StartedAt`）：兩個 shard 6.36 秒載完，出現 `Application startup complete`。載入後 RAM 剩 3.0 GB，所以 serve 用 `--method bm25`（不載入 bge-m3）、`--web none`、iPAS profile、預設開啟模型核對。
+  - 同一題「請問差分隱私跟同態加密的差異」：
+    - 第 1 題（vLLM 啟動後的第一個請求）：草稿從 0.8 s 開始，28.9 s 以 `error`「模型回覆超過長度上限而被截斷」結束。畫面正確顯示失敗警示，沒有顯示成回答。
+    - 第 2 題：草稿 0.6 s → 檢查 6.7 s → 完成 8.0 s，supported，5 句。`[教材1]` 被 3 句引用，字詞重疊 0.96／0.83／0.31，模型核對都是直接支持；PDF 第 172 頁完全對位。
+  - 截斷原因的排查：用完全相同的 prompt（同樣 BM25 前 5 段、iPAS profile）直接對 vLLM 交替送非串流與串流各 2 次。4 次都是 `finish=stop`、344 tokens、696 字、5 句，而且四次輸出逐字相同。所以串流本身不會改變輸出。
+  - 兩次截斷（第 1 階段那次與這次）都發生在 vLLM 啟動後的第一個請求，後續同題都正常。推測與首次請求時的 kernel 初始化有關，但只有 2 次觀察，沒有驗證，不下結論。暫時的做法：截斷時以 `error` 結束、不顯示成回答，已經是現有行為。
+- **未驗證：**
+  - 外部（維基）引用的面板，這次用 `--web none`。
+  - 「停止顯示」按鈕的實際點擊。
+  - 深色模式與手機寬度。
+
 目前階段與前進判斷（2026-11-25，全端化第 2 階段：前端骨架、文件總覽、PDF 與片段並排，開始）：第 1 階段已依使用者要求以 PR #41 merge 到 main（`25ff89a`）；merge 前確認 CI 每一步都成功（pytest 233 passed，含 pg）。第 2 階段範圍、標亮方式（解析文字精確標，PDF 盡量標並明寫對不上的片段）與測試範圍（本階段最小 CI＋Vitest）由使用者確認，寫在 [brief](brief.md)。設計與測法見 [網頁前端設計](design/web-ui.md)。branch `feat/web-skeleton`。目前階段：設計與測試規劃完成，進入實作。
 
 目前階段與前進判斷（2026-11-25，全端化第 2 階段，實作與本機驗證）：目前階段是「實作」，有可審查的 diff；尚未 commit。被測版本是 `feat/web-skeleton`（基於 `25ff89a`）的未提交工作樹。
