@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
@@ -75,8 +76,7 @@ def parse_json_content(content: str) -> dict:
     return value
 
 
-def chat_json(cfg: LLMConfig, system: str, user: str, opener=urlopen) -> dict:
-    """送出一次聊天請求並解析 JSON 回覆；失敗一律拋錯，不回傳替代答案。"""
+def _request(cfg: LLMConfig, system: str, user: str, **extra) -> Request:
     check_config(cfg)
     body = {
         "model": cfg.model,
@@ -84,29 +84,84 @@ def chat_json(cfg: LLMConfig, system: str, user: str, opener=urlopen) -> dict:
         "max_tokens": cfg.max_tokens,
         "response_format": {"type": "json_object"},
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+        **extra,
     }
     headers = {"Content-Type": "application/json"}
     if cfg.api_key:
         headers["Authorization"] = f"Bearer {cfg.api_key}"
-    req = Request(
+    return Request(
         cfg.base_url.rstrip("/") + "/chat/completions", data=json.dumps(body).encode(), headers=headers, method="POST"
     )
-    started = time.perf_counter()
+
+
+@contextmanager
+def _opened(opener, req: Request, cfg: LLMConfig):
+    """連線與讀取期間的 HTTP／連線錯誤都轉成明確的 ValueError（與原本 chat_json 的範圍相同）。"""
     try:
         with opener(req, timeout=cfg.timeout) as response:
-            data = json.load(response)
+            yield response
     except HTTPError as exc:
         raise ValueError(f"LLM 服務回應錯誤 HTTP {exc.code}") from exc
     except URLError as exc:
         raise ValueError(f"無法連線 LLM 服務：{exc.reason}") from exc
-    choices = data.get("choices") or []
-    if not choices or not isinstance(choices[0].get("message", {}).get("content"), str):
+
+
+def _result(content, finish_reason, model, usage, started) -> dict:
+    if not isinstance(content, str):
         raise ValueError("LLM 服務沒有回傳內容")
-    if choices[0].get("finish_reason") == "length":
+    if finish_reason == "length":
         raise ValueError("模型回覆超過長度上限而被截斷")
     return {
-        "output": parse_json_content(choices[0]["message"]["content"]),
-        "model": data.get("model", cfg.model),
-        "usage": data.get("usage"),
+        "output": parse_json_content(content),
+        "model": model,
+        "usage": usage,
         "elapsed_ms": round((time.perf_counter() - started) * 1000, 1),
     }
+
+
+def chat_json(cfg: LLMConfig, system: str, user: str, opener=urlopen) -> dict:
+    """送出一次聊天請求並解析 JSON 回覆；失敗一律拋錯，不回傳替代答案。"""
+    req = _request(cfg, system, user)
+    started = time.perf_counter()
+    with _opened(opener, req, cfg) as response:
+        data = json.load(response)
+    choices = data.get("choices") or []
+    message = choices[0].get("message", {}) if choices else {}
+    return _result(
+        message.get("content"),
+        choices[0].get("finish_reason") if choices else None,
+        data.get("model", cfg.model),
+        data.get("usage"),
+        started,
+    )
+
+
+def chat_json_stream(cfg: LLMConfig, system: str, user: str, on_delta, opener=urlopen) -> dict:
+    """與 chat_json 相同的請求，改用串流：每收到一段文字就呼叫 on_delta(文字)，結束後回傳與 chat_json 相同的結果。
+
+    串流的文字只是生成中的片段，還沒解析也沒檢查；完整內容一樣要能解析成 JSON 物件，被截斷一樣拒絕。
+    """
+    req = _request(cfg, system, user, stream=True, stream_options={"include_usage": True})
+    started = time.perf_counter()
+    parts, finish_reason, model, usage = [], None, cfg.model, None
+    with _opened(opener, req, cfg) as response:
+        for raw in response:
+            line = raw.decode("utf-8").strip()
+            if not line.startswith("data:"):
+                continue  # 空行、SSE 註解與 event 行
+            data = line[len("data:") :].strip()
+            if data == "[DONE]":
+                break
+            try:
+                chunk = json.loads(data)
+            except json.JSONDecodeError as exc:
+                raise ValueError("LLM 串流回應格式錯誤") from exc
+            model = chunk.get("model") or model
+            usage = chunk.get("usage") or usage
+            for choice in chunk.get("choices") or []:
+                text = (choice.get("delta") or {}).get("content")
+                if isinstance(text, str) and text:
+                    parts.append(text)
+                    on_delta(text)
+                finish_reason = choice.get("finish_reason") or finish_reason
+    return _result("".join(parts) if parts else None, finish_reason, model, usage, started)

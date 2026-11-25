@@ -79,6 +79,11 @@ updated: 2026-11-18
 | 資料庫查詢必須明確指定知識庫，向量查詢不會跨到其他索引 | `test_knowledge_bases_are_explicit_and_vector_queries_stay_in_the_selected_index`¹、`test_pg_cli_routes_explicit_knowledge_base_and_rejects_ambiguity`¹ |
 | PDF 只提供白名單內、且與索引記錄版本相符的檔案 | `test_only_listed_files_are_served_read_only`、`test_served_files_must_match_the_indexed_version` |
 | 模型失敗時顯示警告而非假裝成回答 | `test_failures_are_shown_as_a_warning_not_as_an_answer` |
+| FastAPI 版的 `/v1` 串流資料事件與原本相同，生成期間只送 SSE 註解；不把請求內容或存取紀錄寫進 log | `test_v1_stream_sends_keepalive_comments_while_waiting_and_the_same_data_events`、`test_request_content_is_not_written_to_logs`；`tests/test_server.py` 原有測試未修改 |
+| 觀測 API 回傳文件版本／雜湊／勘誤、每頁片段的字元範圍與重疊，以及與 `search()` 一致的 BM25／向量／RRF 排名；未知 kb、不存在的片段、頁碼超出範圍都明確回報 | `tests/test_api.py`；`test_observability_api_serves_pg_store_like_the_file_index`¹ |
+| `search()` 重構為三分支後回傳值與排序不變 | `test_search_ranking_is_unchanged_by_the_branch_refactor`、`test_search_result_fields_are_unchanged_by_the_branch_refactor`（重構前以舊程式錄下期望值） |
+| `/api/chat` 先送未檢查的草稿，第一次不合格時送 `retry`，最後的 `final` 文字與 `/v1` 相同；失敗以 `error` 結束 | `test_cli_chat_stream_drafts_then_checks_and_final_text_matches_v1`、`test_chat_stream_reports_failures_as_error_event_and_rejects_unknown_model`、`test_chat_json_stream_returns_the_same_shape_as_chat_json` |
+| `web/openapi.json` 與程式一致 | `test_committed_openapi_schema_matches_the_code`；CI 執行 `cli openapi --check` |
 | 預設只連本機 LLM；遠端端點必須明確開啟且使用 HTTPS | `llm.py`；`test_remote_endpoint_needs_explicit_opt_in_and_https`、`test_local_vllm_request_shape_and_no_key_by_default` |
 
 ¹ 需要 PostgreSQL＋pgvector。本機未設定 `PG_TEST_DSN` 時會略過；CI 以 pgvector service container 執行。

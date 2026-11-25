@@ -11,9 +11,9 @@ import uuid
 from pathlib import Path
 
 from .knowledge import KnowledgeBase, build_index, data_path, digest, knowledge_base_id
-from .llm import LLMConfig, chat_json, check_config
+from .llm import LLMConfig, chat_json, chat_json_stream, check_config
 from .profile import answer_prompt, load_profile
-from .rag import answer, gather_external, plan_web_queries, render_text
+from .rag import DraftTracker, answer, gather_external, plan_web_queries, render_text
 from .websearch import make_search
 
 
@@ -52,11 +52,31 @@ def evaluate(kb: KnowledgeBase, cases: list[dict], method: str, k: int) -> dict:
     }
 
 
-def ask(question: str, hits: list[dict], args) -> dict:
+def ask(question: str, hits: list[dict], args, emit=None) -> dict:
+    """emit(事件, 資料) 有給時，產生回答的那次呼叫改用串流，逐段送出未檢查的草稿（見 ADR-001）；檢查規則不變。"""
     cfg = LLMConfig.from_env(args.llm_url, args.model, args.allow_remote)
 
     def generate(system, user):
         return chat_json(cfg, system, user)
+
+    streaming = {}
+    if emit is not None:
+
+        def generate_answer(system, user):
+            tracker = DraftTracker()
+
+            def on_delta(text):
+                if added := tracker.feed(text):
+                    emit("draft", {"delta": added})
+
+            generated = chat_json_stream(cfg, system, user, on_delta)
+            emit("checking", {})
+            return generated
+
+        streaming = {
+            "generate_answer": generate_answer,
+            "on_retry": lambda problems: emit("retry", {"reason": "；".join(problems)}),
+        }
 
     record = {"llm": cfg.describe(), "web": {"provider": args.web, "queries": [], "error": None}}
     external = []
@@ -69,7 +89,13 @@ def ask(question: str, hits: list[dict], args) -> dict:
         record["web"]["error"] = "；".join(errors) or None
     record["external_hits"] = external
     record["generation"] = answer(
-        question, hits, external, generate, getattr(args, "answer_prompt", None), verify=getattr(args, "verify", False)
+        question,
+        hits,
+        external,
+        generate,
+        getattr(args, "answer_prompt", None),
+        verify=getattr(args, "verify", False),
+        **streaming,
     )
     return record
 
@@ -106,8 +132,12 @@ def textbook_link(base: str, files: dict, file_prefix: str = ""):
     return link
 
 
-def answer_text(kb: KnowledgeBase, question: str, args, root: Path, link_for=None) -> str:
-    """serve 用：與 ask 指令走同一流程，回傳給人看的文字（依據清單為 Markdown 連結）；外部搜尋失敗時在文末說明。"""
+def answer_result(kb: KnowledgeBase, question: str, args, root: Path, link_for=None, emit=None) -> tuple[dict, str]:
+    """serve 用：與 ask 指令走同一流程，回傳（執行紀錄, 給人看的文字）。
+
+    文字的依據清單為 Markdown 連結，外部搜尋失敗時在文末說明。
+    emit 有給時依序送出 retrieval、draft、retry、checking 事件（見 ADR-001），最後的文字不變。
+    """
     started = time.perf_counter()
     result = {
         "index_id": kb.index_id,
@@ -116,13 +146,70 @@ def answer_text(kb: KnowledgeBase, question: str, args, root: Path, link_for=Non
         "knowledge_base": kb.knowledge_base,
         "hits": kb.search(question, args.k, args.method),
     }
-    result.update(ask(question, result["hits"], args))
+    if emit is None:
+        result.update(ask(question, result["hits"], args))
+    else:
+        emit("retrieval", {"hits": [ranked_hit(h, h["rank"]) for h in result["hits"]]})
+        result.update(ask(question, result["hits"], args, emit))
     result["elapsed_ms"] = round((time.perf_counter() - started) * 1000, 2)
     save_run(root, result)
     text = render_text(result["generation"], link_for, markdown=True)
     if result["web"]["error"]:
         text += f"\n\n⚠ 外部搜尋未完整（{result['web']['error']}），本次可能只依教材回答。"
-    return text
+    return result, text
+
+
+def answer_text(kb: KnowledgeBase, question: str, args, root: Path, link_for=None) -> str:
+    """/v1 用：只回傳給人看的文字，與 answer_result 相同。"""
+    return answer_result(kb, question, args, root, link_for)[1]
+
+
+def ranked_hit(chunk: dict, rank: int, score: float | None = None) -> dict:
+    return {
+        "rank": rank,
+        "score": score,
+        "chunk_id": chunk["id"],
+        "doc": chunk["source"],
+        "page_label": chunk["page"],
+        "pdf_page": chunk.get("pdf_page"),
+    }
+
+
+def chat_stream(kb: KnowledgeBase, args, root: Path, link_for):
+    """/api/chat 用：回傳「(問題, emit) → final 事件資料」的函式；文字與 /v1 相同。"""
+
+    def run(question: str, emit) -> dict:
+        result, text = answer_result(kb, question, args, root, link_for, emit)
+        generation = result["generation"]
+        return {
+            "text": text,
+            "status": generation["status"],
+            "basis": generation["basis"],
+            "generation": generation,
+            "web_error": result["web"]["error"],
+        }
+
+    return run
+
+
+def knowledge_view(kb: KnowledgeBase, model: str, method: str, files: dict, prefix: str = ""):
+    """觀測 API 用的知識庫資料：PDF 檔名沿用 /files/ 的允許清單（路由模式加上路由前綴）。"""
+    from .server import KnowledgeView
+
+    return KnowledgeView(
+        kb=kb, models=[model], method=method, pdf_names={name.rsplit(".", 1)[0]: prefix + name for name in files}
+    )
+
+
+def add_view(views: dict, view) -> None:
+    """同一個知識庫被多個路由使用時合併成一筆；版本不同就拒絕，避免畫面與聊天用到不同資料。"""
+    name = view.kb.knowledge_base
+    if name not in views:
+        views[name] = view
+    elif views[name].kb.index_id != view.kb.index_id:
+        raise ValueError(f"知識庫 {name} 在不同路由載入了不同索引版本，請改用獨立端點")
+    else:
+        views[name].models.extend(view.models)
 
 
 def default_method(store: str) -> str:
@@ -218,7 +305,7 @@ def routed_server(root: Path, args):
     if args.store != "pg" or args.index or args.kb:
         raise ValueError("--routes 需搭配 --store pg，且不能另指定 --kb／--index")
     check_config(LLMConfig.from_env(args.llm_url, args.model, args.allow_remote))
-    callbacks, files, encoder, encoder_meta = {}, {}, None, None
+    callbacks, streams, views, files, encoder, encoder_meta = {}, {}, {}, {}, None, None
     base = args.link_base or f"http://{HOST}:{args.port}"
     for name, spec in config.items():
         selected = copy.copy(args)
@@ -239,14 +326,40 @@ def routed_server(root: Path, args):
         files.update({prefix + key: path for key, path in local_files.items()})
         link = textbook_link(base, local_files, prefix)
         callbacks[name] = lambda q, kb=kb, selected=selected, link=link: answer_text(kb, q, selected, root, link)
+        streams[name] = chat_stream(kb, selected, root, link)
+        add_view(views, knowledge_view(kb, name, selected.method, local_files, prefix))
         print(
             f"模型 {name} → 知識庫 {kb.knowledge_base}；索引 {kb.index_id}；web {selected.web}；"
             f"profile {spec.get('profile', '通用')}",
             flush=True,
         )
     return make_server(
-        None, args.port, next(iter(callbacks)), files, models=callbacks, host=getattr(args, "host", HOST)
+        None,
+        args.port,
+        next(iter(callbacks)),
+        files,
+        models=callbacks,
+        host=getattr(args, "host", HOST),
+        knowledge=views,
+        chat=streams,
     )
+
+
+def export_openapi(path: Path, check: bool) -> int:
+    from .server import openapi_text
+
+    text = openapi_text()
+    if check:
+        current = path.read_text(encoding="utf-8") if path.exists() else None
+        if current != text:
+            print(f"{path} 與程式不一致，請執行 python -m ipas_hub.cli openapi 重新產生", file=sys.stderr)
+            return 1
+        print(f"{path} 與程式一致")
+        return 0
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline="\n")
+    print(f"已寫入 {path}")
+    return 0
 
 
 def main(argv=None) -> int:
@@ -260,6 +373,9 @@ def main(argv=None) -> int:
     index.add_argument("--to-pg", action="store_true", help="建好後載入 PostgreSQL（連線讀 PG_DSN）")
     fetch = sub.add_parser("fetch", help="依來源設定從發布者下載文件並核對 SHA-256（只用 https）")
     fetch.add_argument("--config", type=Path, required=True)
+    schema = sub.add_parser("openapi", help="匯出 /api 的 OpenAPI schema（前端型別由它產生）")
+    schema.add_argument("--output", type=Path, default=Path("web/openapi.json"))
+    schema.add_argument("--check", action="store_true", help="只比對不寫檔；與程式不一致時回傳 1（CI 用）")
     load = sub.add_parser("pg-load", help="把檔案索引驗證後載入 PostgreSQL＋pgvector（連線讀 PG_DSN）")
     load.add_argument("--index", required=True, type=Path)
     for name in ("search", "ask", "evaluate", "serve"):
@@ -335,6 +451,8 @@ def main(argv=None) -> int:
 
             print(json.dumps({"sources": fetch_sources(root, root / args.config)}, ensure_ascii=False, indent=2))
             return 0
+        elif args.command == "openapi":
+            return export_openapi(root / args.output, args.check)
         elif args.command == "pg-load":
             result = load_to_pg(data_path(root, str(args.index)))
         elif args.command == "serve" and args.routes:
@@ -361,6 +479,8 @@ def main(argv=None) -> int:
                     args.served_name,
                     files,
                     host=args.host,
+                    knowledge={kb.knowledge_base: knowledge_view(kb, args.served_name, args.method, files)},
+                    chat={args.served_name: chat_stream(kb, args, root, link_for)},
                 )
                 print(
                     f"OpenAI 相容端點：http://{server.server_address[0]}:{server.server_address[1]}/v1（模型名稱 {args.served_name}）；Ctrl+C 結束",

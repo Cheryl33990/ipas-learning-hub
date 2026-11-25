@@ -281,7 +281,22 @@ def has_vectors(conn, index_id: str | None = None) -> bool:
 
 
 def nearest(conn, index_id: str):
-    """回傳「查詢向量 → 最近片段的序號」函式；向量已正規化，以餘弦距離排序，距離相同時依序號。"""
+    """回傳「查詢向量 → 最近片段的序號」函式；向量已正規化，以餘弦距離排序，距離相同時依序號。
+
+    函式另有 scored(查詢向量, n)，回傳（序號, 餘弦相似度）供檢索除錯顯示；排序與直接呼叫相同。
+    """
+
+    def scored(query_vector, n: int) -> list[tuple[int, float]]:
+        try:
+            rows = conn.execute(
+                "SELECT ord, 1 - (embedding <=> %s::real[]::vector) FROM kb_chunk"
+                " WHERE index_id = %s AND embedding IS NOT NULL"
+                " ORDER BY embedding <=> %s::real[]::vector, ord LIMIT %s",
+                (vector := [float(x) for x in query_vector], index_id, vector, n),
+            ).fetchall()
+        except _db_errors() as exc:
+            raise ValueError(f"資料庫向量檢索失敗：{exc}") from exc
+        return [(r[0], float(r[1])) for r in rows]
 
     def search(query_vector, n: int) -> list[int]:
         try:
@@ -294,6 +309,7 @@ def nearest(conn, index_id: str):
             raise ValueError(f"資料庫向量檢索失敗：{exc}") from exc
         return [r[0] for r in rows]
 
+    search.scored = scored
     return search
 
 

@@ -1,7 +1,7 @@
 <!--
 title: 第三方工具、模型與資料授權盤點
 status: in-review
-updated: 2026-11-18
+updated: 2026-11-25
 -->
 
 # 第三方工具、模型與資料授權盤點
@@ -18,6 +18,11 @@ updated: 2026-11-18
 | NumPy，lock 有 2.4.6／2.5.5，依環境解析 | 向量運算與索引驗證 | 核心 [BSD-3-Clause](https://github.com/numpy/numpy/blob/main/LICENSE.txt)；wheel 另有內含元件條款 |
 | pypdf 7.1.0 | PDF 文字擷取 | [BSD-3-Clause](https://github.com/py-pdf/pypdf/blob/main/LICENSE) |
 | Sentence Transformers 6.3.0（可選） | 載入 embedding 模型 | [Apache-2.0](https://github.com/huggingface/sentence-transformers/blob/main/LICENSE) |
+| FastAPI 0.165.0（可選 `serve`，2026-11-25 加入） | HTTP 服務、觀測 API 與 OpenAPI schema | [MIT](https://github.com/fastapi/fastapi/blob/master/LICENSE)；本機套件 metadata 為 MIT |
+| Starlette 1.10.0（FastAPI 依賴） | ASGI 路由、串流與檔案回應 | [BSD-3-Clause](https://github.com/encode/starlette/blob/master/LICENSE.md)；本機套件 metadata 為 BSD-3-Clause |
+| Uvicorn 0.54.0（可選 `serve`） | ASGI 伺服器 | [BSD-3-Clause](https://github.com/encode/uvicorn/blob/master/LICENSE.md)；本機套件 metadata 為 BSD-3-Clause |
+| Pydantic 2.14.3／pydantic-core 2.50.4（FastAPI 依賴） | API 資料模型與驗證 | [MIT](https://github.com/pydantic/pydantic/blob/main/LICENSE)；本機套件 metadata 為 MIT |
+| opentelemetry-api 1.45.2、annotated-doc 0.0.6（FastAPI 依賴） | FastAPI 執行期依賴；本專案未啟用遙測匯出 | 本機套件 metadata 分別為 Apache-2.0、MIT |
 | Psycopg／psycopg-binary 3.3.9（可選） | PostgreSQL 連線 | [LGPL v3](https://github.com/psycopg/psycopg/blob/master/LICENSE.txt)；本機套件 metadata 為 LGPL-3.0-only |
 | PostgreSQL 17 系列 | 索引、來源及片段儲存 | [PostgreSQL License](https://www.postgresql.org/about/licence/) |
 | pgvector，Compose tag 0.8.6-pg17＋digest | 資料庫向量距離查詢 | [PostgreSQL License](https://github.com/pgvector/pgvector/blob/master/LICENSE) |
@@ -28,7 +33,7 @@ updated: 2026-11-18
 | pytest 9.2.0 | 自動化測試 | [MIT](https://github.com/pytest-dev/pytest/blob/main/LICENSE) |
 | Docker Compose，使用者安裝版本 | 啟動 db／LLM／UI | [Apache-2.0](https://github.com/docker/compose/blob/main/LICENSE) |
 
-Python extras 還會帶入 PyTorch、Transformers、Hugging Face Hub、Tokenizers、Safetensors、SciPy、scikit-learn 等依賴。uv.lock 記錄解析版本與檔案雜湊，但不是完整授權清單。本輪讀取本機套件 metadata 已見 NumPy／PyTorch 含多種授權，不能把整個 wheel 簡化成上表核心授權。完整傳遞依賴、原生函式庫及每個映像內的 OS／CUDA 元件仍需在打包再散布前盤點。
+`serve` extra 在 2026-11-25 新增進 uv.lock 的只有 FastAPI、Starlette、Uvicorn 與 opentelemetry-api。它也用到 anyio（MIT）、h11（MIT）、click（BSD-3-Clause）、Pydantic 系列、annotated-doc（MIT）與 typing-extensions（PSF-2.0）；這些在加入前已因其他依賴出現在 uv.lock。Python extras 還會帶入 PyTorch、Transformers、Hugging Face Hub、Tokenizers、Safetensors、SciPy、scikit-learn 等依賴。uv.lock 記錄解析版本與檔案雜湊，但不是完整授權清單。本輪讀取本機套件 metadata 已見 NumPy／PyTorch 含多種授權，不能把整個 wheel 簡化成上表核心授權。完整傳遞依賴、原生函式庫及每個映像內的 OS／CUDA 元件仍需在打包再散布前盤點。
 
 Docker Desktop **不等於 Docker Compose 的開源授權**。它適用 Docker Subscription Service Agreement；官方列個人使用等免費條件，大型組織專業使用與政府單位等另有付費要求，應依實際使用情境核對。[官方說明](https://docs.docker.com/subscription-billing/desktop-license/)
 

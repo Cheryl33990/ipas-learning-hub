@@ -3,7 +3,7 @@
 語料是 examples/ipas/sample/notes.json 的自寫 iPAS 主題筆記（不是官方教材），
 領域設定是 examples/ipas/profile.json，模型是照腳本回覆的替身；其餘都是正式程式：
 索引完整性雜湊（KnowledgeBase）、BM25 檢索、引用 ID 檢查與一次修正（rag.answer）、
-字詞核對與輸出（rag.render_text）、失敗訊息（server.failure_text）。
+字詞核對與輸出（rag.render_text）、失敗訊息（openai_compat.failure_text）。
 示範的是「流程如何處理模型與資料的各種狀況」，不是回答品質；品質見 docs/evaluation.md。
 
 用法（在 repo 根目錄）：uv run python -m ipas_hub.demo [情境名稱 ...]   （不指定則全部；--list 列出情境）
@@ -20,7 +20,7 @@ from pathlib import Path
 from .knowledge import SCHEMA_VERSION, KnowledgeBase, canonical, digest
 from .profile import answer_prompt, load_profile
 from .rag import answer, render_text
-from .server import failure_text
+from .openai_compat import failure_text
 
 SAMPLE = Path("examples/ipas/sample/notes.json")
 PROFILE = Path("examples/ipas/profile.json")

@@ -4,6 +4,7 @@
 後半需要資料庫：設定 PG_TEST_DSN 才執行（CI 以 service container 提供），每個測試用獨立 schema。
 """
 
+import json
 import os
 import uuid
 
@@ -273,3 +274,58 @@ def test_pg_cli_routes_explicit_knowledge_base_and_rejects_ambiguity(conn, tmp_p
     assert "多個知識庫" in capsys.readouterr().err
     assert cli.main(base + ["--kb", "ipas", "--index", second["index_id"]]) == 1
     assert "不屬於" in capsys.readouterr().err
+
+
+@needs_db
+def test_observability_api_serves_pg_store_like_the_file_index(conn):
+    """同一份索引放在 pg 與檔案時，觀測 API 的文件、頁面、片段與三分支檢索結果相同（向量分數容許浮點誤差）。"""
+    import threading
+    from urllib.request import Request, urlopen
+
+    from ipas_hub.server import HOST, KnowledgeView, make_server
+
+    rng = np.random.default_rng(1)
+    vectors = rng.normal(size=(4, 8)).astype(np.float32)
+    vectors /= np.linalg.norm(vectors, axis=1, keepdims=True)
+    data = payload(vectors, extra_chunk=True)
+    pgstore.load_index(conn, data, vectors)
+    query = vectors[2] * 0.7 + vectors[0] * 0.3
+    query /= np.linalg.norm(query)  # 正式 encoder 以 normalize_embeddings=True 輸出；此時內積等於 pg 的餘弦相似度
+    file_kb = KnowledgeBase(data, vectors, Encoder(query))
+    db_kb = pgstore.open_knowledge_base(conn, data["index_id"], vector=True, encoder=Encoder(query))
+
+    def call(kb):
+        view = KnowledgeView(kb=kb, models=["rag"], method="hybrid")
+        server = make_server(lambda q: "", 0, "rag", knowledge={"ipas": view})
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        base = f"http://{HOST}:{server.server_address[1]}"
+        try:
+            results = [
+                json.loads(urlopen(base + path, timeout=10).read())
+                for path in (
+                    "/api/kb",
+                    "/api/kb/ipas/docs",
+                    "/api/kb/ipas/docs/s1/pages/9",
+                    "/api/kb/ipas/chunks/s2:3-1:0",
+                )
+            ]
+            req = Request(
+                base + "/api/kb/ipas/search",
+                json.dumps({"query": "差分隱私", "k": 4}).encode(),
+                {"Content-Type": "application/json"},
+            )
+            results.append(json.loads(urlopen(req, timeout=10).read()))
+            return results
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    from_file, from_db = call(file_kb), call(db_kb)
+    assert from_db[:4] == from_file[:4]
+    search_file, search_db = from_file[4], from_db[4]
+    assert search_db["vector_available"] is True
+    for branch in ("bm25", "vector", "fused"):
+        assert [r["chunk_id"] for r in search_db[branch]] == [r["chunk_id"] for r in search_file[branch]]
+        assert [r["score"] for r in search_db[branch]] == pytest.approx(
+            [r["score"] for r in search_file[branch]], abs=1e-5
+        )

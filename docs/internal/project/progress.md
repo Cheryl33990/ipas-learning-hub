@@ -1,10 +1,66 @@
 <!--
 title: 進度與接手
 status: draft
-updated: 2026-11-19
+updated: 2026-11-25
 -->
 
 # 進度與接手
+
+目前階段與前進判斷（2026-11-25，全端化第 1 階段：後端 API 化，實作與本機驗證）：目前階段是「實作」，已有可審查的 diff；尚未 commit、推送或開 PR。被測版本是 branch `feat/fastapi-api`（基於 `37d28b9`）的未提交工作樹。
+
+實際測試結果（皆為本輪實跑；本機預設 tmp 有權限錯誤，pytest 一律加 `--basetemp <scratchpad>`）：
+
+- 重構前先錄 `search()` 特性測試（4 個），用舊程式跑通過後才重構，重構後仍通過。
+- `uv run pytest`（沒有 `PG_TEST_DSN`）：225 passed、8 skipped。基準 `37d28b9` 是 200 passed、7 skipped。`tests/test_server.py` 原有測試未修改，全部通過。
+- 接 pg：臨時 pgvector 容器 `ipas-pgtest`（`pgvector/pgvector:0.8.6-pg17`＋CI 同一 digest，127.0.0.1:5439，`--rm`，只有合成資料），`PG_TEST_DSN` 指向它，結果 233 passed、0 skipped。新的 pg 觀測 API 測試第一次失敗，原因是測試的查詢向量沒有正規化：pg 算餘弦，檔案索引算內積。正式 encoder 都以 `normalize_embeddings=True` 輸出，所以改的是測試 fixture，斷言沒有放寬。該容器之後已停止並自動刪除；要重跑需重建。
+- 容器：`docker build --target test`，容器內 225 passed、8 skipped；`--target runtime` 建置成功，`--network none … --help` 正常，映像內可匯入 fastapi／uvicorn。`docker compose --profile llm --profile ui --profile db --profile serve config --quiet` 通過。
+- `ruff check`、`ruff format --check` 通過；`python -m ipas_hub.demo` exit 0；`cli openapi --check` 一致。
+- 只裝核心依賴的 venv（uv 0.9.11 `--no-dev`，只有 numpy、pypdf）跑示範：第一次失敗，因為 `demo.py` 從 `server` 匯入 `failure_text`，而 `server` 改為依賴 fastapi。已把不依賴框架的 OpenAI 格式與失敗訊息移到 `openai_compat.py`（`server` 轉匯出原名稱），重跑通過；CI 也加了同一步驟。
+
+curl 端點紀錄。服務是在本機啟動的 `cli serve --store file`，索引 `ce5090f4da27…`（五科，bge-m3，1389 片段），參數 `--web none --no-verify --profile examples/ipas/profile.json --port 8123`，`HF_HUB_OFFLINE=1`。當時 vLLM 沒有啟動。腳本與回應存在 session scratchpad 的 `curl_check.sh`、`curl-out/`，不進版控，也不在此轉錄教材原文。
+
+- `GET /` 200 HTML；`GET /v1/models` 200，回傳 `rag`。
+- `POST /v1/chat/completions`：非串流 200，因 LLM 無法連線，回傳「⚠ 無法產生有依據的解答」警示（既有行為）。串流 200 `text/event-stream`，區塊依序為 `: keepalive`、兩個 data chunk、`data: [DONE]`。
+- `GET /api/kb` 200：kb `ipas`、method hybrid、5 文件、1389 片段、400／300、bge-m3 revision `5617a9f6…`。
+- `GET /api/kb/ipas/docs` 200：五份文件的版本、SHA-256、頁數、片段數、PDF 頁範圍、勘誤筆數與套用數（例如 intermediate1 19／19、intermediate2 not_applied 0）、`pdf_url`。
+- `GET …/docs/subject1/pages/5` 200：label 1-1，一個片段 `[0, 307)`。`GET …/chunks/intermediate2:6-34:1` 200：範圍 `[300, 688)`，與前段重疊 `[300, 400)`，所在頁是 PDF 172。
+- `POST …/search` 200：bm25／vector／fused 各 5 名，含分數。
+- `GET /files/subject1.pdf`（Range 0-15）206，帶 `application/pdf`、`inline`、`nosniff` 標頭。
+- `POST /api/chat` 200 SSE，事件為 `retrieval` → `error`（LLM 無法連線）。
+- `GET /api/openapi.json` 200，與 `web/openapi.json` 相同。
+- 錯誤情況：未知 kb 404、不存在的 chunk 404、頁碼 71（超出 subject1 最後一頁 70）404、頁碼 0 422、`k=21` 422、`/api/chat` 未知模型 400、未知路徑 404、`PUT /files` 405。
+- 注意：Windows Git Bash 的 `curl -d` 會把中文參數轉成 cp950，伺服器因而回 400「utf-8 codec can't decode」。這是用戶端編碼造成的；改用 UTF-8 檔案加 `--data-binary @檔案` 就正常。
+
+真實 vLLM 端到端串流（2026-11-25 約 12:15，使用者同意後執行）：
+
+- 啟動前條件：GPU 可用 14,542 MiB（≥ 10.5 GB）、主機可用 RAM 16.9 GB（≥ 16 GB）。Docker／WSL2 上限仍是 15.2 GiB，沒有 `.wslconfig`。
+- 啟動：`docker compose --profile llm up -d vllm`。只看這次啟動後的 log（`docker logs --since <StartedAt>`）：兩個 shard 在 6 秒內載完（`Loading weights took 6.11 seconds`），KV cache 6,608 tokens，出現 `Application startup complete`。
+- 注意：沿用的容器保留了 11-17 的舊 log，不加 `--since` 會誤判已就緒。
+- 載入後主機可用 RAM 降到約 3.4 GB。為了不再載入 bge-m3，serve 改用 `--method bm25`，其他參數同上方 curl 紀錄。這次驗證的是串流，與檢索方法無關。
+- 同一題（差分隱私與同態加密的差異），用 `scratchpad/stream_check.py` 測，事件時間由用戶端量測：
+  - 第 1 次 `/api/chat`：`retrieval`（0.05 s，5 hits），之後 820 個 `draft`，從 0.69 s 送到 28.35 s，共 1126 字，最後以 `error`「模型回覆超過長度上限而被截斷」結束（`max_tokens` 1500）。草稿 19 句互不相同，沒有重複迴圈。截斷的拒絕與非串流相同，以 `error` 結束、沒有送出 `final`，符合設計。
+  - 第 1 次之後的 `/v1` 串流：0.01 s 送 `: keepalive`，6.71 s 送兩個 data chunk 與 `[DONE]`，604 字。
+  - 第 2 次 `/api/chat`：189 個 `draft`，從 0.64 s 到 5.81 s，6.45 s `checking`，6.46 s `final`（supported、textbook_only、repair 0、604 字）。
+  - 第 2 次之後的 `/v1` 串流：0.00 s 心跳、6.47 s 資料，604 字，第一行與 `final` 相同（「狀態：有依據（只用教材）」）。
+- 判讀：草稿確實邊生成邊送，`/v1` 輸出格式不變。兩次中有一次生成過長被截斷；只有兩個樣本，無法判斷是 vLLM 串流模式造成的，還是 temperature 0 下仍有的輸出變異，不另下結論。
+- 未驗證：真實模型的 `retry` 路徑（兩次都沒有觸發）、混合檢索下的 `/api/chat`、逐字比對 `final` 與 `/v1` 全文（實測只比了長度與第一行；完整相等由 `test_cli_chat_stream_drafts_then_checks_and_final_text_matches_v1` 以替身模型驗證）。
+- 收尾：已 `docker stop` vLLM（Exited 0，保留容器），並結束本機 serve。
+
+下一步：commit、推送 branch、開 PR（不 merge），以 PR 上的 CI 結果為準；接著是第 2 階段（前端骨架、文件總覽、PDF 與片段並排）。草稿過長截斷是否與串流有關，可在第 3 階段聊天頁時以更多題目觀察。
+
+目前階段與前進判斷（2026-11-25，全端化第 1 階段：後端 API 化，開始）：範圍變更由使用者 2026-11-25 確認，已寫入 [brief](brief.md)。SSE 設計由使用者選定「`/v1` 契約不變，新增 `/api/chat` 串流」，記在 [ADR-001](decisions/ADR-001-fastapi-and-vite-react.md)。介面與測法見 [可觀測性 API 設計](design/observability-api.md)。目前階段是「設計與測試規劃」完成，進入實作。branch `feat/fastapi-api`，基於 `37d28b9`。基準：`uv run pytest --basetemp <scratch>` 200 passed、7 skipped；本機預設 tmp 有權限錯誤，要指定 `--basetemp`。新依賴（fastapi MIT、starlette BSD-3、uvicorn BSD-3、opentelemetry-api Apache-2.0、annotated-doc MIT）都在允許的授權類別內，用 uv 0.9.11 鎖定（與 CI 同版）。下一步：先寫鎖定 `search()` 的特性測試，再改程式。
+
+目前階段與前進判斷（2026-11-19，新手 RAG 報告）：開始以使用者既有分詞／關鍵字經驗為教學起點，完成條件為涵蓋切塊、embedding、混合檢索、品質與測試的完整可讀報告。收尾已交付單一 HTML 至 `C:\Users\jenny\Desktop\claude-code\reports\2026-11\2026-11-19_chunking-embedding-rag_beginner-guide.html`，來源草稿在忽略的 `data/report-build/`。以 37d28b9 及官方模型卡／研究核對內容，12 節、切塊示意、例子、參考來源與練習題齊全。HTML 編碼、導覽目標與來源／目的 SHA-256 一致已驗；Chrome 首屏截圖可讀，未逐段截圖或驗證列印分頁。首次 Chrome 渲染因沙箱 GPU 失敗，第二次本機 headless 渲染成功。本輪未重跑模型實驗。報告交付完成，產品品質及新機交接仍沿用既有待辦。
+
+目前階段與前進判斷（2026-11-19，chunking 依據問答）：開始以 HEAD `37d28b9` 的切塊程式、設計及既有比較確認數值來源；收尾查閱 Bhat 等人 2025（arXiv:2505.21700）與 Qu 等人 NAACL 2025（2025.findings-naacl.114）。紀錄未提供最初 400／300 由特定論文推導的依據；現有小樣本對照支持保留，精確最優值、其他資料及端到端品質效益仍待驗證。本輪只核對既有結果，未重跑實驗。問答可交付，後續沿用既有品質及交接事項。
+
+目前階段與前進判斷（2026-11-19，RAG 技術問答，收尾）：核對 `guide.py`、`knowledge.py`、iPAS 來源設定、測試與評估紀錄。說明頁內 400／300、BGE-M3 與 E5 成本／品質對照、檢索證據與回答評估、pytest／pgvector／CI／端到端驗證。沿用已記錄的實驗，本輪未重跑；小樣本及引用品質的驗證缺口仍在。問答可交付，後續沿用既有交接及品質驗證事項。
+
+目前階段與前進判斷（2026-11-19，RAG 技術問答，開始）：以 HEAD `37d28b9` 確認目前切塊、embedding 選型、RAG 品質證據與工程測法。
+
+目前階段與前進判斷（2026-11-19，面試官視角審查，收尾）：審查 HEAD `37d28b9` 的 README、RAG／索引／HTTP 程式、評估、CI 設定及交接紀錄。Windows 既有 Python 3.14.7 `.venv` 實跑六個離線 demo 情境均符合預期，pytest 200 passed、7 skipped（未設定 `PG_TEST_DSN`）。本輪未重跑 Docker、GPU、真實模型或新機安裝。主觀評分為本機 side project 8／10，可作面試作品；通用文件引用品質與陌生使用者從零交接仍待驗收，模型自身知識補充仍是候選。審查可交付，未進行產品驗收。建議下一輪優先由一名陌生使用者依手冊從零安裝、匯入自有 PDF、實際問答並點開引用，記錄卡點與修正。
+
+目前階段與前進判斷（2026-11-19，面試官視角審查，開始）：以 HEAD `37d28b9` 的 README 為入口，核對已確認方向、實作、評估與交接。完成條件為有證據的評分及完成度判斷。
 
 目前階段與前進判斷（2026-11-19，表格與簽名的受限解析及回退，探索收尾）：分支 `docs/handoff-validation`、HEAD `81088e7`。固定五段／2,000 字元測 13 道新題，啟用 6／13；分項核對加解碼 9／13、解析加回退 10／13，新增 F08，原 9 道無退步。核對基線 p50 1,389 ms，回放估算候選 1,166 ms。重播 C03／C09 均回退，10 道合成路由例符合 9 道；R05 附註拆出且失去欄位標記時仍誤放。結果見 [評估](../../evaluation.md#表格與簽名的受限解析及回退2026-11-19) 與 `data/evaluation/ipas-structured-fallback-20261119/`。pytest 200 passed／7 skipped（未設定 `PG_TEST_DSN`），Ruff 與 diff check 通過。探索可交付，按前一輪約定結束此候選的驗證，此路線無端到端測試，正式設定維持現況。若未來能保留附註與表格的結構關聯，再用 R05 檢查。引用盲判待獨立擴充。
 
