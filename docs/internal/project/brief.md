@@ -1,10 +1,28 @@
 <!--
 title: 專案簡述
 status: draft
-updated: 2026-11-19
+updated: 2026-11-25
 -->
 
 # 專案簡述
+
+## 全端化：RAG 可觀測性介面（使用者 2026-11-25 確認）
+
+範圍變更（使用者 2026-11-25 在對話中確認）：專案擴大成全端作品，加一個網頁介面，用來看知識庫內容。這是「RAG 可觀測性」介面，看 PDF 被切成哪些片段、各檢索分支撈到什麼、某段為什麼被引用；不做內容型 wiki。
+
+已確認的決策（確認人：使用者，2026-11-25）：
+
+1. 前端用 Vite＋React＋TypeScript 的 SPA，放在新目錄 `web/`；不用 Next.js（後端已是 Python，本機工具不需要 SSR／SEO）。
+2. 後端 `server.py` 從標準函式庫 `http.server` 改為 FastAPI；前端型別用 openapi-typescript 從 OpenAPI 產生。
+3. 保留 OpenAI 相容的 `/v1/chat/completions` 與 `/v1/models`，AnythingLLM 照樣能接。
+4. Python 套件維持在 `src/ipas_hub/`。
+5. 第一階段 SSE 設計（使用者 2026-11-25 選定）：`/v1` 的輸出契約不變，最終文字跟現在逐字相同，只是先回應標頭並送 SSE 心跳註解；邊生成邊送的草稿走新的 `/api/chat`，最後送帶引用檢查結果的事件。理由：OpenAI 串流無法撤回已送出的文字，在 `/v1` 串草稿會讓 AnythingLLM 顯示兩份文字。
+
+不做：不引入 Wiki.js、Elasticsearch、Open WebUI、n8n 與 PDF.js 的 nginx 映像；教材 PDF、切塊原文與索引仍不進版控，介面只讀使用者以 `cli fetch` 下載到本機的資料；不做登入或多人權限，服務維持只綁 127.0.0.1；不改檢索演算法與評估結果（BM25、RRF 參數、chunk 400／300）。前後端改動都屬「由 AI 協助開發」，README 聲明要涵蓋。
+
+路線（本輪只做第 1 階段）：1．後端 API 化；2．前端骨架、文件總覽、PDF 與片段並排（react-pdf 標出片段範圍）；3．自製聊天頁（SSE、引用面板、點 [教材N] 開 PDF 標亮片段）；4．檢索除錯頁（BM25／向量／RRF 三欄）與評估儀表板（讀 `examples/ipas/eval/`）；5．Docker multi-stage、Vitest、Playwright、CI 前端 job、README 架構圖與示範 GIF。
+
+第 1 階段驗收條件（使用者 2026-11-25 確認）：現有測試與離線示範全部通過；新 API 都有合成資料測試，含未知 kb、不存在的 chunk、頁碼超出範圍；每個端點用 curl 實際打過，步驟與結果記進 progress；`docs/architecture.md` 與 README 架構段落更新，README「目前限制」的 SSE 描述照實際結果改寫。完成後推 branch、開 PR，不 merge。決策與取捨見 [ADR-001](decisions/ADR-001-fastapi-and-vite-react.md)，介面與測法見 [可觀測性 API 設計](design/observability-api.md)。
 
 ## iPAS 改寫檢索漏找（2026-11-19）
 

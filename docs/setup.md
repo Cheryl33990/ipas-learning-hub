@@ -22,7 +22,7 @@ cd ipas-learning-hub
 git rev-parse --short HEAD
 docker version
 uv --version
-uv sync --locked --extra pg --extra embeddings
+uv sync --locked --extra pg --extra embeddings --extra serve
 ```
 
 已有專案時，進入既有資料夾即可。`docker version` 必須同時顯示 Client 與 Server。

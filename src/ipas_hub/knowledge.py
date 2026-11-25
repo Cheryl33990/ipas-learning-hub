@@ -206,45 +206,80 @@ class KnowledgeBase:
         if revision != meta["revision"]:
             raise ValueError("查詢模型 revision 與索引不同")
 
-    def search(self, query: str, k: int = 5, method: str = "bm25") -> list[dict]:
+    def _keyword_ranking(self, query: str) -> tuple[list[int], list[float]]:
+        """BM25 名次（只含分數 > 0 的片段，同分依序號）與每個片段的分數。"""
+        lexical = self.bm25.scores(tokenize(query))
+        return sorted((i for i, s in enumerate(lexical) if s > 0), key=lambda i: (-lexical[i], i)), lexical
+
+    def _vector_ranking(self, query: str, with_scores: bool = False) -> list[tuple[int, float | None]]:
+        """向量名次與餘弦相似度。外部向量儲存只在 with_scores 且提供 scored() 時取分數，否則分數為 None；
+        search() 不取分數，沿用原本的查詢。"""
+        if (self.vectors is None and self.vector_search is None) or self.encoder is None:
+            raise ValueError("本索引或查詢未載入向量模型")
+        qv = np.asarray(self.encoder.encode([query], normalize_embeddings=True))[0]
+        if qv.shape != (self.payload["embedding"]["dimensions"],) or not np.isfinite(qv).all():
+            raise ValueError("查詢向量維度不符或數值無效")
+        if self.vector_search is not None:
+            scored = getattr(self.vector_search, "scored", None) if with_scores else None
+            if scored is not None:
+                return [(i, float(s)) for i, s in scored(qv, VECTOR_POOL)]
+            return [(i, None) for i in self.vector_search(qv, VECTOR_POOL)]
+        similarities = self.vectors @ qv
+        return [
+            (i, float(similarities[i])) for i in sorted(range(len(self.chunks)), key=lambda i: (-similarities[i], i))
+        ]
+
+    @staticmethod
+    def _fuse(keyword: list[int], vector_rank: list[int]) -> dict[int, float]:
+        """RRF：兩個分支各取前 20，常數 60。"""
+        fused = {}
+        for ranking in (keyword[:20], vector_rank[:20]):
+            for rank, i in enumerate(ranking, 1):
+                fused[i] = fused.get(i, 0) + 1 / (60 + rank)
+        return fused
+
+    @staticmethod
+    def _check_query(query: str, k: int) -> None:
         if not query.strip() or not (1 <= k <= 20):
             raise ValueError("問題不可空白，k 須介於 1 至 20")
+
+    def search(self, query: str, k: int = 5, method: str = "bm25") -> list[dict]:
+        self._check_query(query, k)
         if method not in {"bm25", "vector", "hybrid"}:
             raise ValueError("不支援的檢索方法")
-        lexical = self.bm25.scores(tokenize(query))
-        keyword = sorted((i for i, s in enumerate(lexical) if s > 0), key=lambda i: (-lexical[i], i))
+        keyword, _ = self._keyword_ranking(query)
         ranks = keyword
         if method in {"vector", "hybrid"}:
-            if (self.vectors is None and self.vector_search is None) or self.encoder is None:
-                raise ValueError("本索引或查詢未載入向量模型")
-            qv = np.asarray(self.encoder.encode([query], normalize_embeddings=True))[0]
-            if qv.shape != (self.payload["embedding"]["dimensions"],) or not np.isfinite(qv).all():
-                raise ValueError("查詢向量維度不符或數值無效")
-            if self.vector_search is not None:
-                vector_rank = self.vector_search(qv, VECTOR_POOL)
-            else:
-                similarities = self.vectors @ qv
-                vector_rank = sorted(range(len(self.chunks)), key=lambda i: (-similarities[i], i))
+            vector_rank = [i for i, _ in self._vector_ranking(query)]
             if method == "vector":
                 ranks = vector_rank
             else:
-                fused = {}
-                for ranking in (keyword[:20], vector_rank[:20]):
-                    for rank, i in enumerate(ranking, 1):
-                        fused[i] = fused.get(i, 0) + 1 / (60 + rank)
+                fused = self._fuse(keyword, vector_rank)
                 ranks = sorted(fused, key=lambda i: (-fused[i], i))
-        return [
-            {
-                **self.chunks[i],
-                "name": self.sources[self.chunks[i]["source"]]["name"],
-                "version": self.sources[self.chunks[i]["source"]]["version"],
-                **(
-                    {"document_type": "document"}
-                    if self.sources[self.chunks[i]["source"]].get("parser") == "pdf"
-                    else {}
-                ),
-                "rank": rank,
-                "index_id": self.index_id,
-            }
-            for rank, i in enumerate(ranks[:k], 1)
-        ]
+        return [self._hit(i, rank) for rank, i in enumerate(ranks[:k], 1)]
+
+    def search_branches(self, query: str, k: int = 5) -> dict:
+        """檢索除錯用：BM25、向量與 RRF 融合各自的前 k 名（序號, 分數）。
+
+        排名與 search() 的 bm25／vector／hybrid 相同；索引或查詢沒有向量時 vector 與 fused 為 None。
+        """
+        self._check_query(query, k)
+        keyword, lexical = self._keyword_ranking(query)
+        result = {"bm25": [(i, float(lexical[i])) for i in keyword[:k]], "vector": None, "fused": None}
+        if (self.vectors is not None or self.vector_search is not None) and self.encoder is not None:
+            vector_rank = self._vector_ranking(query, with_scores=True)
+            fused = self._fuse(keyword, [i for i, _ in vector_rank])
+            result["vector"] = vector_rank[:k]
+            result["fused"] = [(i, fused[i]) for i in sorted(fused, key=lambda i: (-fused[i], i))[:k]]
+        return result
+
+    def _hit(self, i: int, rank: int) -> dict:
+        source = self.sources[self.chunks[i]["source"]]
+        return {
+            **self.chunks[i],
+            "name": source["name"],
+            "version": source["version"],
+            **({"document_type": "document"} if source.get("parser") == "pdf" else {}),
+            "rank": rank,
+            "index_id": self.index_id,
+        }

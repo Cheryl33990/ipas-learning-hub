@@ -1,0 +1,1222 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "iPAS Learning Hub API",
+    "description": "本機 RAG 的唯讀觀測 API 與串流聊天。OpenAI 相容端點（/v1）與教材檔案（/files/）不列在此 schema。",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/kb": {
+      "get": {
+        "tags": [
+          "knowledge"
+        ],
+        "summary": "List Knowledge Bases",
+        "operationId": "list_knowledge_bases_api_kb_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeBaseList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/kb/{kb}/docs": {
+      "get": {
+        "tags": [
+          "knowledge"
+        ],
+        "summary": "List Documents",
+        "operationId": "list_documents_api_kb__kb__docs_get",
+        "parameters": [
+          {
+            "name": "kb",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kb"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到知識庫、文件、頁面或片段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/kb/{kb}/docs/{doc}/pages/{page}": {
+      "get": {
+        "tags": [
+          "knowledge"
+        ],
+        "summary": "Get Page",
+        "operationId": "get_page_api_kb__kb__docs__doc__pages__page__get",
+        "parameters": [
+          {
+            "name": "kb",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kb"
+            }
+          },
+          {
+            "name": "doc",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Doc"
+            }
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "PDF 頁序，從 1 起算",
+              "title": "Page"
+            },
+            "description": "PDF 頁序，從 1 起算"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到知識庫、文件、頁面或片段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/kb/{kb}/chunks/{chunk_id}": {
+      "get": {
+        "tags": [
+          "knowledge"
+        ],
+        "summary": "Get Chunk",
+        "operationId": "get_chunk_api_kb__kb__chunks__chunk_id__get",
+        "parameters": [
+          {
+            "name": "kb",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kb"
+            }
+          },
+          {
+            "name": "chunk_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chunk Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChunkDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到知識庫、文件、頁面或片段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/kb/{kb}/search": {
+      "post": {
+        "tags": [
+          "retrieval"
+        ],
+        "summary": "Search",
+        "operationId": "search_api_kb__kb__search_post",
+        "parameters": [
+          {
+            "name": "kb",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kb"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchBranches"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到知識庫、文件、頁面或片段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "檢索失敗（例如查詢向量無效）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat": {
+      "post": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Chat Stream",
+        "operationId": "chat_stream_api_chat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "SSE 串流；事件依序為 retrieval、draft…、checking、（retry、draft…、checking）、最後一定是 final 或 error。各事件的 data 見 components 的 *Event schema。",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "未知的模型名稱",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CharRange": {
+        "properties": {
+          "start": {
+            "type": "integer",
+            "title": "Start",
+            "description": "頁內字元位置（Unicode code point），含"
+          },
+          "end": {
+            "type": "integer",
+            "title": "End",
+            "description": "頁內字元位置，不含"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "CharRange"
+      },
+      "ChatRequest": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Question"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "question"
+        ],
+        "title": "ChatRequest"
+      },
+      "ChunkDetail": {
+        "properties": {
+          "kb": {
+            "type": "string",
+            "title": "Kb"
+          },
+          "index_id": {
+            "type": "string",
+            "title": "Index Id"
+          },
+          "chunk": {
+            "$ref": "#/components/schemas/ChunkView"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "片段所在頁；舊索引沒有記錄 PDF 頁時為 null"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kb",
+          "index_id",
+          "chunk",
+          "page"
+        ],
+        "title": "ChunkDetail"
+      },
+      "ChunkView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "doc": {
+            "type": "string",
+            "title": "Doc"
+          },
+          "index": {
+            "type": "integer",
+            "title": "Index",
+            "description": "同一頁內的第幾段（從 0 起算）"
+          },
+          "page_label": {
+            "type": "string",
+            "title": "Page Label"
+          },
+          "pdf_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Page"
+          },
+          "range": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CharRange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "由切塊設定算出；索引沒有記錄切塊設定時為 null"
+          },
+          "overlap_prev": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CharRange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "與前一段重疊的範圍（頁內座標）；第一段為 null"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "doc",
+          "index",
+          "page_label",
+          "pdf_page",
+          "range",
+          "overlap_prev",
+          "text"
+        ],
+        "title": "ChunkView"
+      },
+      "DocumentInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          },
+          "parser": {
+            "type": "string",
+            "title": "Parser",
+            "description": "ipas（學習指引，頁尾頁碼）或 pdf（一般文件，以 PDF 頁序為頁碼）"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages",
+            "description": "有擷取到文字、納入索引的頁數"
+          },
+          "chunks": {
+            "type": "integer",
+            "title": "Chunks"
+          },
+          "first_pdf_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Pdf Page"
+          },
+          "last_pdf_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Pdf Page"
+          },
+          "errata": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errata",
+            "description": "applied、not_applied；舊索引沒有記錄時為 null"
+          },
+          "errata_count": {
+            "type": "integer",
+            "title": "Errata Count",
+            "description": "勘誤筆數"
+          },
+          "errata_applied": {
+            "type": "integer",
+            "title": "Errata Applied",
+            "description": "實際套用到至少一頁的勘誤筆數"
+          },
+          "pdf_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Url",
+            "description": "本機檔案與索引雜湊相同時才提供"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "retrieved_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retrieved At"
+          },
+          "embedding_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedding Model"
+          },
+          "embedding_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedding Revision"
+          },
+          "index_id": {
+            "type": "string",
+            "title": "Index Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "version",
+          "sha256",
+          "parser",
+          "pages",
+          "chunks",
+          "first_pdf_page",
+          "last_pdf_page",
+          "errata",
+          "errata_count",
+          "errata_applied",
+          "pdf_url",
+          "source_url",
+          "retrieved_at",
+          "embedding_model",
+          "embedding_revision",
+          "index_id"
+        ],
+        "title": "DocumentInfo"
+      },
+      "DocumentList": {
+        "properties": {
+          "kb": {
+            "type": "string",
+            "title": "Kb"
+          },
+          "index_id": {
+            "type": "string",
+            "title": "Index Id"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentInfo"
+            },
+            "type": "array",
+            "title": "Documents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kb",
+          "index_id",
+          "documents"
+        ],
+        "title": "DocumentList"
+      },
+      "EmbeddingInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "revision": {
+            "type": "string",
+            "title": "Revision"
+          },
+          "dimensions": {
+            "type": "integer",
+            "title": "Dimensions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "revision",
+          "dimensions"
+        ],
+        "title": "EmbeddingInfo"
+      },
+      "ErrorBody": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message",
+          "type"
+        ],
+        "title": "ErrorBody"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "KnowledgeBaseList": {
+        "properties": {
+          "knowledge_bases": {
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeBaseSummary"
+            },
+            "type": "array",
+            "title": "Knowledge Bases"
+          }
+        },
+        "type": "object",
+        "required": [
+          "knowledge_bases"
+        ],
+        "title": "KnowledgeBaseList"
+      },
+      "KnowledgeBaseSummary": {
+        "properties": {
+          "kb": {
+            "type": "string",
+            "title": "Kb",
+            "description": "知識庫 ID，用於 /api/kb/{kb}"
+          },
+          "index_id": {
+            "type": "string",
+            "title": "Index Id"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Models",
+            "description": "對應的聊天模型（路由）名稱"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "bm25",
+              "vector",
+              "hybrid"
+            ],
+            "title": "Method",
+            "description": "serve 回答時使用的檢索方法"
+          },
+          "documents": {
+            "type": "integer",
+            "title": "Documents"
+          },
+          "chunks": {
+            "type": "integer",
+            "title": "Chunks"
+          },
+          "chunk_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chunk Size"
+          },
+          "chunk_stride": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chunk Stride"
+          },
+          "embedding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmbeddingInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "kb",
+          "index_id",
+          "models",
+          "method",
+          "documents",
+          "chunks",
+          "chunk_size",
+          "chunk_stride",
+          "embedding"
+        ],
+        "title": "KnowledgeBaseSummary"
+      },
+      "PageView": {
+        "properties": {
+          "kb": {
+            "type": "string",
+            "title": "Kb"
+          },
+          "index_id": {
+            "type": "string",
+            "title": "Index Id"
+          },
+          "doc": {
+            "type": "string",
+            "title": "Doc"
+          },
+          "pdf_page": {
+            "type": "integer",
+            "title": "Pdf Page"
+          },
+          "page_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Label",
+            "description": "這一頁沒有納入索引時為 null"
+          },
+          "pdf_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Url"
+          },
+          "chunks": {
+            "items": {
+              "$ref": "#/components/schemas/ChunkView"
+            },
+            "type": "array",
+            "title": "Chunks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kb",
+          "index_id",
+          "doc",
+          "pdf_page",
+          "page_label",
+          "pdf_url",
+          "chunks"
+        ],
+        "title": "PageView"
+      },
+      "RankedChunk": {
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "title": "Rank"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score",
+            "description": "bm25：BM25 分數；vector：餘弦相似度；fused：RRF 分數"
+          },
+          "chunk_id": {
+            "type": "string",
+            "title": "Chunk Id"
+          },
+          "doc": {
+            "type": "string",
+            "title": "Doc"
+          },
+          "page_label": {
+            "type": "string",
+            "title": "Page Label"
+          },
+          "pdf_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rank",
+          "score",
+          "chunk_id",
+          "doc",
+          "page_label",
+          "pdf_page"
+        ],
+        "title": "RankedChunk"
+      },
+      "SearchBranches": {
+        "properties": {
+          "kb": {
+            "type": "string",
+            "title": "Kb"
+          },
+          "index_id": {
+            "type": "string",
+            "title": "Index Id"
+          },
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "k": {
+            "type": "integer",
+            "title": "K"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "bm25",
+              "vector",
+              "hybrid"
+            ],
+            "title": "Method",
+            "description": "serve 回答時使用的檢索方法"
+          },
+          "vector_available": {
+            "type": "boolean",
+            "title": "Vector Available"
+          },
+          "bm25": {
+            "items": {
+              "$ref": "#/components/schemas/RankedChunk"
+            },
+            "type": "array",
+            "title": "Bm25"
+          },
+          "vector": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RankedChunk"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vector"
+          },
+          "fused": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RankedChunk"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fused",
+            "description": "RRF（常數 60，兩分支各取前 20）"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kb",
+          "index_id",
+          "query",
+          "k",
+          "method",
+          "vector_available",
+          "bm25",
+          "vector",
+          "fused"
+        ],
+        "title": "SearchBranches"
+      },
+      "SearchRequest": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Query"
+          },
+          "k": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "K",
+            "default": 5
+          }
+        },
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "SearchRequest"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "RetrievalEvent": {
+        "properties": {
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/RankedChunk"
+            },
+            "title": "Hits",
+            "type": "array"
+          }
+        },
+        "required": [
+          "hits"
+        ],
+        "title": "RetrievalEvent",
+        "type": "object"
+      },
+      "DraftEvent": {
+        "properties": {
+          "delta": {
+            "description": "新增的草稿文字；未經引用檢查，句與句以換行分隔",
+            "title": "Delta",
+            "type": "string"
+          }
+        },
+        "required": [
+          "delta"
+        ],
+        "title": "DraftEvent",
+        "type": "object"
+      },
+      "RetryEvent": {
+        "properties": {
+          "reason": {
+            "description": "第一次回覆沒通過檢查的原因；收到後應丟棄目前的草稿",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "RetryEvent",
+        "type": "object"
+      },
+      "CheckingEvent": {
+        "properties": {},
+        "title": "CheckingEvent",
+        "type": "object"
+      },
+      "FinalEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "description": "與 /v1 相同的最終文字（Markdown）",
+            "title": "Text",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "supported",
+              "insufficient"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "generation": {
+            "additionalProperties": true,
+            "description": "結構化的回答與引用檢查結果（segments、sources、verification…）",
+            "title": "Generation",
+            "type": "object"
+          },
+          "web_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Web Error"
+          }
+        },
+        "required": [
+          "text",
+          "status",
+          "basis",
+          "generation",
+          "web_error"
+        ],
+        "title": "FinalEvent",
+        "type": "object"
+      },
+      "ErrorEvent": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "text": {
+            "description": "與 /v1 相同的失敗警示文字",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "text"
+        ],
+        "title": "ErrorEvent",
+        "type": "object"
+      }
+    }
+  }
+}

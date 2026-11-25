@@ -11,5 +11,7 @@
 !examples/**
 !tests/
 !tests/**
+!web/
+!web/openapi.json
 **/__pycache__/
 **/*.pyc

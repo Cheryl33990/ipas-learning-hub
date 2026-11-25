@@ -81,8 +81,16 @@ services:
       # 路由與自訂 profile 放 config/，改了只要重啟 serve，不必重建映像
       - ./config:/app/config:ro
       - ${HF_CACHE_DIR:-hf-cache}:/models/huggingface:ro
+    # 同一個埠提供 /v1（OpenAI 相容）、/api（唯讀觀測 API 與串流聊天）與 /files/（教材 PDF）
     ports:
       - "127.0.0.1:${RAG_PORT:-8100}:8100"
+    # 索引與嵌入模型載入完才算就緒；docker compose ps 會顯示 healthy／unhealthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/v1/models', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
     command:
       - serve
       - --store=pg

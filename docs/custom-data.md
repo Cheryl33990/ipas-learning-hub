@@ -99,7 +99,7 @@ uv run python -m ipas_hub.cli search --index $documentIndex --kb my-docs --metho
 $env:LLM_MODEL = 'qwen3-vl-8b-fp8'
 uv run python -m ipas_hub.cli ask --index $documentIndex --kb my-docs --web none --profile data/my-docs.profile.json --query '文件中想查的問題' --format text
 # 另開終端機時需重新設定 documentIndex 為上述回傳的 index.json 路徑
-uv run python -m ipas_hub.cli serve --index $documentIndex --kb my-docs --web none --profile data/my-docs.profile.json --served-name my-docs --port 8102
+uv run --extra serve python -m ipas_hub.cli serve --index $documentIndex --kb my-docs --web none --profile data/my-docs.profile.json --served-name my-docs --port 8102
 ```
 
 8102 是本例獨立端點，避免占用既有 8100；serve 會持續運作，Ctrl+C 停止。用 OpenAI 相容客戶端連 `http://127.0.0.1:8102/v1`、模型名稱 my-docs。既有 AnythingLLM 多工作區共用 Base URL 時，不應任意改它；改為把索引載入 pg（建索引時加 `--to-pg`），在路由設定加入一筆，再用 `serve --store pg --routes <路由檔>` 啟動：

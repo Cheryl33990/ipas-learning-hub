@@ -293,11 +293,12 @@ def _strip_ids(text: str, by_id: dict) -> str:
 
 
 def _generate_checked(
-    template: str, user: str, by_id: dict, choice_expected: bool, generate, completed: list
+    template: str, user: str, by_id: dict, choice_expected: bool, generate, completed: list, on_retry=None
 ) -> tuple[dict, int]:
     """呼叫模型並檢查引用；不合格只給一次修正機會，仍不合格就拒絕，不自行刪改引用。
 
     選擇題只缺「答案：X」時也會要求修正一次，但修正後仍缺只照常顯示並註明，不拒絕。
+    on_retry(問題清單) 在要求修正前呼叫，只用來通知（例如串流時讓畫面丟棄草稿），不影響判定。
     回傳 (generated, 修正次數)。
     """
     generated = generate(template, user)
@@ -312,6 +313,8 @@ def _generate_checked(
         problems = ["選擇題的最後一個 segment 須為「答案：X」（X 為 A、B、C 或 D）"]
     if not problems:
         return generated, 0
+    if on_retry is not None:
+        on_retry(problems)
     feedback = (
         "你上一次的回覆不合格："
         + "；".join(problems)
@@ -403,11 +406,20 @@ def _basis(sources: list[dict]) -> str:
 
 
 def answer(
-    question: str, textbook: list[dict], external: list[dict], generate, prompt: str | None = None, verify: bool = False
+    question: str,
+    textbook: list[dict],
+    external: list[dict],
+    generate,
+    prompt: str | None = None,
+    verify: bool = False,
+    generate_answer=None,
+    on_retry=None,
 ) -> dict:
     """prompt 是 profile 組好的系統提示；未指定時用通用設定（見 profile.py）。
 
     verify 為真時多呼叫一次模型，逐句核對引用是否直接支持（見 verify_segments）；預設關閉，評估流程不受影響。
+    generate_answer 只用於產生回答的那次呼叫（例如串流版），未指定時同 generate；核對仍用 generate。
+    檢查、修正與拒答規則不因此改變；on_retry 見 _generate_checked。
     """
     evidence = build_evidence(textbook, external)
     if not evidence:
@@ -432,7 +444,9 @@ def answer(
     licensed = {h["id"] for h in external if str(h.get("provider", "")).startswith("wikipedia")}
     choice_expected = has_options(question)
     completed = []
-    generated, repairs = _generate_checked(template, user, by_id, choice_expected, generate, completed)
+    generated, repairs = _generate_checked(
+        template, user, by_id, choice_expected, generate_answer or generate, completed, on_retry
+    )
 
     output = generated["output"]
     removed_choice = None
@@ -472,6 +486,77 @@ def answer(
         "validation": "citation_ids_and_lexical_check_not_semantic_verification",
         "verification": verification,
     }
+
+
+# ---- 串流草稿：從還沒產生完的回答 JSON 取出句子，只給畫面預覽，不經任何檢查 ----
+
+_TEXT_KEY = re.compile(r'"text"\s*:\s*"')
+_ESCAPES = {'"': '"', "\\": "\\", "/": "/", "b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t"}
+_HEX4 = re.compile(r"[0-9a-fA-F]{4}")
+
+
+def _partial_string(raw: str, i: int) -> tuple[str, int | None]:
+    """從 raw[i] 起解 JSON 字串內容到結尾引號；回傳（已解出的文字, 結尾引號後的位置，還沒結束則為 None）。
+
+    跳脫字元不完整時停在它之前，所以內容變長後重解，結果一定以這次為前綴。
+    """
+    out = []
+    while i < len(raw):
+        ch = raw[i]
+        if ch == '"':
+            return "".join(out), i + 1
+        if ch != "\\":
+            out.append(ch)
+            i += 1
+            continue
+        if i + 1 >= len(raw):
+            break
+        if raw[i + 1] != "u":
+            out.append(_ESCAPES.get(raw[i + 1], raw[i + 1]))
+            i += 2
+            continue
+        if not _HEX4.fullmatch(raw[i + 2 : i + 6]):
+            break
+        code = int(raw[i + 2 : i + 6], 16)
+        if 0xD800 <= code < 0xDC00:  # 代理對要等低位也到齊，避免送出半個字元
+            low = raw[i + 6 : i + 12]
+            if not (low.startswith(r"\u") and _HEX4.fullmatch(low[2:])):
+                break
+            code = 0x10000 + ((code - 0xD800) << 10) + (int(low[2:], 16) - 0xDC00)
+            i += 6
+        out.append(chr(code))
+        i += 6
+    return "".join(out), None
+
+
+def draft_segments(raw: str) -> list[str]:
+    """回答 JSON（{"status":…,"segments":[{"text":…,"citations":[…]}]}）目前已產生的各句文字，含最後一句的未完成部分。"""
+    start = raw.find('"segments"')
+    if start < 0:
+        return []
+    texts, pos = [], start
+    while match := _TEXT_KEY.search(raw, pos):
+        text, end = _partial_string(raw, match.end())
+        texts.append(text)
+        if end is None:
+            break
+        pos = end
+    return texts
+
+
+class DraftTracker:
+    """累積模型串流的原始片段，回傳每次新增的草稿文字（句與句以換行分隔）。草稿不經引用檢查。"""
+
+    def __init__(self):
+        self.raw, self.sent = "", ""
+
+    def feed(self, delta: str) -> str:
+        self.raw += delta
+        draft = "\n".join(draft_segments(self.raw))
+        if not draft.startswith(self.sent):  # 依上面的解法不會發生；保守起見不送出無法接續的內容
+            return ""
+        added, self.sent = draft[len(self.sent) :], draft
+        return added
 
 
 SUPPORT_WARNINGS = {

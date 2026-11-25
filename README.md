@@ -36,6 +36,8 @@ uv sync --locked
 uv run --no-sync python -m ipas_hub.demo
 ```
 
+The demo needs only numpy and pypdf. To run the HTTP service (`cli serve`), also install the `serve` extra: `uv sync --locked --extra serve`.
+
 The demo uses iPAS topic notes written by the author (not the official material), the iPAS profile, and a stand-in model that replies from a script. Everything else is the real code: index integrity check, BM25 retrieval, citation check and repair, lexical check, and output formatting. Below is the actual output of the multiple-choice scenario (the output is in Chinese; the question asks which option is a typical supervised-learning task: (A) clustering, (B) dimensionality reduction, (C) classification, (D) association rule mining):
 
 ```text
@@ -76,7 +78,9 @@ The demo prints six scenarios, including a repaired citation, a refusal, and a r
 flowchart LR
     PDF[PDF + source config] --> Index[Parse / chunk / versioned index]
     Index --> Search[BM25 + vector + RRF]
-    UI[CLI / AnythingLLM] --> Route[Knowledge-base routing]
+    UI[CLI / AnythingLLM] -->|/v1 OpenAI-compatible| Route[Knowledge-base routing]
+    Obs[Observability API /api] --> Route
+    Index --> Obs
     Route --> Search
     Profile[Domain profile] --> LLM
     Search --> LLM[Local vLLM]
@@ -84,9 +88,9 @@ flowchart LR
     LLM --> Answer[Citation check + answer + PDF links]
 ```
 
-The file index can be used on its own or loaded into PostgreSQL + pgvector: the database handles vector distance queries, while BM25 and fusion run in Python. AnythingLLM is only the chat UI; no documents are uploaded to it. With Docker Compose, `--profile serve` starts the database, vLLM and the RAG endpoint together (see the [setup guide](docs/setup.md), Chinese). Module locations, data flow and design trade-offs are in the [architecture doc](docs/architecture.md) (Chinese).
+The file index can be used on its own or loaded into PostgreSQL + pgvector: the database handles vector distance queries, while BM25 and fusion run in Python. AnythingLLM is only the chat UI; no documents are uploaded to it. The HTTP service runs on FastAPI: `/v1` stays OpenAI-compatible, `/api` is a read-only observability API (document versions, the chunks and overlaps on each page, and the BM25 / vector / RRF rankings with scores), and `/api/chat` streams an unchecked draft while the model generates, followed by the citation-checked result. The schema is exported to [web/openapi.json](web/openapi.json), which the upcoming frontend will generate its types from. With Docker Compose, `--profile serve` starts the database, vLLM and the RAG endpoint together (see the [setup guide](docs/setup.md), Chinese). Module locations, data flow and design trade-offs are in the [architecture doc](docs/architecture.md) (Chinese).
 
-**Project-specific engineering (developed with AI assistance):** document parsing and errata, the versioned index, retrieval fusion, citation checking, domain profiles, the OpenAI-compatible endpoint and knowledge-base routing. The chat UI (AnythingLLM), model server (vLLM), embedding model (BGE-M3) and generation model (Qwen3) are third-party work.
+**Project-specific engineering (developed with AI assistance):** document parsing and errata, the versioned index, retrieval fusion, citation checking, domain profiles, the OpenAI-compatible endpoint and knowledge-base routing, plus the full-stack work started on 2026-11-25: the FastAPI backend, the observability API, the streaming chat endpoint and the planned web frontend (Vite + React). The chat UI (AnythingLLM), model server (vLLM), embedding model (BGE-M3) and generation model (Qwen3) are third-party work.
 
 The [technical documentation index](docs/README.md) links to implementation details, chunking and embedding experiments, answer evaluation, and AI collaboration cases.
 
@@ -125,7 +129,7 @@ The evaluation scored answers against the official key for 243 iPAS questions fr
 
 Hybrid is 5.3 percentage points above BM25, with a paired per-question bootstrap 95% confidence interval of +1.7 to +9.0; the interval for vector vs. BM25 includes 0. A question-parsing bug was found afterwards (5 questions had been merged into the previous one, and question-group context was attached to the wrong question); after fixing it and rerunning the 23 affected questions, the total is 248 questions: hybrid 87.9%, vector 83.5%, BM25 82.3%, with hybrid 5.6 points above BM25 (+2.4 to +9.7). This compares chosen options only. Separately, 20 questions were randomly sampled from those hybrid answered correctly and reviewed by hand: the reasoning was correct in 20, and the citations fully supported the answer in 18 and partially in 2 (they cited a page on a related topic that did not directly state the sentence). The sample is small, it was reviewed by the author, and it uses a single model and a single run. Questions, criteria, failure analysis and how to rerun are in the [evaluation doc](docs/evaluation.md#保留題評估2026-11-18) (Chinese).
 
-This is a working local prototype for PDFs with extractable text. Chat handles one turn at a time and sends SSE after generation finishes. Knowledge-base routing selects the documents to search. Multi-user access controls, answer quality on new documents, and complete installation on a clean machine are outside current verification. See the [evaluation and limitations](docs/evaluation.md) (Chinese).
+This is a working local prototype for PDFs with extractable text. Chat handles one turn at a time. The `/v1` stream used by AnythingLLM still sends the whole text only after the answer has been checked (it sends SSE keep-alive comments while generating), so text does not appear word by word there; incremental drafts are only available from `/api/chat`, are not citation-checked, and are superseded by the final event. The web frontend does not exist yet (phase 2). Knowledge-base routing selects the documents to search. Multi-user access controls, answer quality on new documents, and complete installation on a clean machine are outside current verification. See the [evaluation and limitations](docs/evaluation.md) (Chinese).
 
 ## Design principles
 
@@ -140,7 +144,8 @@ This is a working local prototype for PDFs with extractable text. Chat handles o
 ## Repository layout
 
 ```text
-src/ipas_hub/       Generic pipeline: retrieval, RAG, profiles, fetch, CLI, chat server and offline demo
+src/ipas_hub/       Generic pipeline: retrieval, RAG, profiles, fetch, CLI, chat and observability API server, offline demo
+web/                Frontend (phase 2); for now only the OpenAPI schema (openapi.json)
 examples/ipas/      iPAS example: source config, profile, author-written demo notes, eval sets
 config/             Knowledge-base routing for the chat endpoint
 tests/              Unit tests on synthetic data, HTTP routing tests, optional pgvector integration tests
@@ -151,7 +156,7 @@ docs/internal/      Development history, past validation and AI-collaboration re
 ## Verification and data safety
 
 - `uv run pytest` runs all tests; tests that need a database are skipped when `PG_TEST_DSN` is not set.
-- GitHub Actions runs on every PR: `ruff check` and `ruff format --check`, pgvector integration tests, the offline demo, a check that `data/` is not tracked, in-container tests, and building and smoke-starting the runtime image.
+- GitHub Actions runs on every PR: `ruff check` and `ruff format --check`, pgvector integration tests, the offline demo (also in an environment with only numpy / pypdf), a check that web/openapi.json matches the code, a check that `data/` is not tracked, in-container tests, and building and smoke-starting the runtime image.
 - Tests use only synthetic data and stand-in models: they prove pipeline behavior, not answer quality.
 - What must never be committed, and where runtime data goes, is described in [SECURITY.md](SECURITY.md) (Chinese).
 

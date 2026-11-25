@@ -241,3 +241,76 @@ def test_explicit_vector_method_on_index_without_vectors_still_fails(tmp_path, c
         == 1
     )
     assert "向量" in capsys.readouterr().err
+
+
+# ---- 特性測試：2026-11-25 重構 search 前以 37d28b9 的程式錄下的輸出，鎖住回傳值與排序 ----
+
+CHAR_VECTORS = np.array([[1, 0, 0], [0.6, 0.8, 0], [0, 1, 0], [0, 0.6, 0.8], [0, 0, 1]], dtype=np.float32)
+
+
+def characterization_kb():
+    data = {
+        "schema_version": 1,
+        "chunk_size": 12,
+        "chunk_stride": 8,
+        "embedding": {"name": "fake", "revision": "r1", "dimensions": 3, "sha256": digest(CHAR_VECTORS.tobytes())},
+        "sources": [
+            {"id": "s1", "name": "科目一", "version": "v1"},
+            {"id": "doc", "name": "手冊", "version": "2.0", "parser": "pdf"},
+        ],
+        "chunks": [
+            {"id": "s1:3-1:0", "source": "s1", "page": "3-1", "pdf_page": 9, "text": "差分隱私加入雜訊"},
+            {"id": "s1:3-1:1", "source": "s1", "page": "3-1", "pdf_page": 9, "text": "雜訊保護資料差分"},
+            {"id": "s1:3-2:0", "source": "s1", "page": "3-2", "pdf_page": 10, "text": "同態加密運算"},
+            {"id": "doc:1:0", "source": "doc", "page": "1", "pdf_page": 1, "text": "差分隱私"},
+            {"id": "doc:2:0", "source": "doc", "page": "2", "pdf_page": 2, "text": "模型部署"},
+        ],
+    }
+
+    class Encoder:  # 與 BM25 名次不同：向量最接近 doc:1:0，其次是只有向量才會取回的 doc:2:0
+        def encode(self, texts, **kwargs):
+            return [np.array([0, 0.6, 0.8])]
+
+    return KnowledgeBase({"index_id": digest(canonical(data)), **data}, CHAR_VECTORS, Encoder())
+
+
+@pytest.mark.parametrize(
+    ("method", "expected"),
+    [
+        ("bm25", ["doc:1:0", "s1:3-1:0", "s1:3-1:1"]),
+        ("vector", ["doc:1:0", "doc:2:0", "s1:3-2:0", "s1:3-1:1", "s1:3-1:0"]),
+        ("hybrid", ["doc:1:0", "s1:3-1:0", "s1:3-1:1", "doc:2:0", "s1:3-2:0"]),
+    ],
+)
+def test_search_ranking_is_unchanged_by_the_branch_refactor(method, expected):
+    hits = characterization_kb().search("差分隱私 雜訊", 5, method)
+    assert [(h["id"], h["rank"]) for h in hits] == [(c, n) for n, c in enumerate(expected, 1)]
+
+
+def test_search_result_fields_are_unchanged_by_the_branch_refactor():
+    kb = characterization_kb()
+    assert kb.search("差分隱私 雜訊", 2, "hybrid") == [
+        {
+            "id": "doc:1:0",
+            "source": "doc",
+            "page": "1",
+            "pdf_page": 1,
+            "text": "差分隱私",
+            "name": "手冊",
+            "version": "2.0",
+            "document_type": "document",
+            "rank": 1,
+            "index_id": kb.index_id,
+        },
+        {
+            "id": "s1:3-1:0",
+            "source": "s1",
+            "page": "3-1",
+            "pdf_page": 9,
+            "text": "差分隱私加入雜訊",
+            "name": "科目一",
+            "version": "v1",
+            "rank": 2,
+            "index_id": kb.index_id,
+        },
+    ]
