@@ -1,7 +1,8 @@
-// URL hash 路由：#/、#/kb/<kb>/docs/<doc>/pages/<pdf_page>[?chunk=<id>]、#/kb/<kb>/chunks/<id>
+// URL hash 路由：#/、#/chat、#/kb/<kb>/docs/<doc>/pages/<pdf_page>[?chunk=<id>]、#/kb/<kb>/chunks/<id>
 
 export type Route =
   | { name: "overview" }
+  | { name: "chat" }
   | { name: "page"; kb: string; doc: string; page: number; chunk?: string }
   | { name: "chunk"; kb: string; chunk: string };
 
@@ -11,6 +12,8 @@ export function formatRoute(route: Route): string {
   switch (route.name) {
     case "overview":
       return "#/";
+    case "chat":
+      return "#/chat";
     case "page":
       return (
         `#/kb/${enc(route.kb)}/docs/${enc(route.doc)}/pages/${route.page}` +
@@ -26,6 +29,7 @@ export function parseRoute(hash: string): Route {
   const parts = path.split("/").filter(Boolean);
   try {
     const decoded = parts.map(decodeURIComponent);
+    if (decoded.length === 1 && decoded[0] === "chat") return { name: "chat" };
     if (decoded.length === 6 && decoded[0] === "kb" && decoded[2] === "docs" && decoded[4] === "pages") {
       const page = Number(decoded[5]);
       if (!Number.isInteger(page) || page < 1) return { name: "overview" };

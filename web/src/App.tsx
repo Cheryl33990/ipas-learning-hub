@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, unwrap, useLoad } from "./api/client";
 import { formatRoute, parseRoute, type Route } from "./lib/route";
+import { ChatPage } from "./pages/ChatPage";
 import { Overview } from "./pages/Overview";
 import { PageViewer } from "./pages/PageViewer";
 import { ErrorBox } from "./pages/parts";
@@ -42,10 +43,19 @@ export function App() {
         <a href={formatRoute({ name: "overview" })} className="brand">
           RAG 可觀測性
         </a>
-        <span className="muted">本機工具：只讀你自己下載到本機的教材與索引</span>
+        <nav className="links">
+          <a href={formatRoute({ name: "overview" })} className={route.name === "chat" ? "" : "here"}>
+            文件
+          </a>
+          <a href={formatRoute({ name: "chat" })} className={route.name === "chat" ? "here" : ""}>
+            聊天
+          </a>
+        </nav>
+        <span className="muted small">本機工具：只讀你自己下載到本機的教材與索引</span>
       </header>
       <main>
         {route.name === "overview" && <Overview />}
+        {route.name === "chat" && <ChatPage />}
         {route.name === "page" && <PageViewer {...route} />}
         {route.name === "chunk" && <ChunkRedirect kb={route.kb} chunk={route.chunk} />}
       </main>
