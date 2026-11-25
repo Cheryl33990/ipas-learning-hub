@@ -27,6 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import FileResponse
 
+from .knowledge import RRF_K, RRF_POOL
 from .openai_compat import (  # noqa: F401 — 沿用原本從 server 匯入的名稱
     ABOUT_PAGE,
     FAILURES,
@@ -160,6 +161,15 @@ class RankedChunk(BaseModel):
     pdf_page: int | None
 
 
+class SearchHit(RankedChunk):
+    bm25_rank: int | None = Field(
+        description="在 BM25 分支的名次；只計 RRF 納入融合的前 rrf_pool 名，不在其中為 null（對 RRF 沒有貢獻）"
+    )
+    vector_rank: int | None = Field(
+        description="在向量分支的名次；只計 RRF 納入融合的前 rrf_pool 名，不在其中或沒有向量時為 null"
+    )
+
+
 class SearchBranches(BaseModel):
     kb: str
     index_id: str
@@ -167,9 +177,11 @@ class SearchBranches(BaseModel):
     k: int
     method: Literal["bm25", "vector", "hybrid"] = Field(description="serve 回答時使用的檢索方法")
     vector_available: bool
-    bm25: list[RankedChunk]
-    vector: list[RankedChunk] | None
-    fused: list[RankedChunk] | None = Field(description="RRF（常數 60，兩分支各取前 20）")
+    rrf_pool: int = Field(description="RRF 每個分支納入融合的候選數")
+    rrf_k: int = Field(description="RRF 常數")
+    bm25: list[SearchHit]
+    vector: list[SearchHit] | None
+    fused: list[SearchHit] | None = Field(description="RRF（常數 rrf_k，兩分支各取前 rrf_pool）")
 
 
 class ChatRequest(BaseModel):
@@ -542,6 +554,18 @@ def create_app(
             branches = view.kb.search_branches(body.query, body.k)
         except ValueError as exc:
             raise ApiError(400, str(exc)) from exc
+        pool = branches["pool"]
+
+        def hits(pairs):
+            return [
+                SearchHit(
+                    **r.model_dump(),
+                    bm25_rank=pool["bm25"].get(i),
+                    vector_rank=pool["vector"].get(i) if pool["vector"] is not None else None,
+                )
+                for (i, _), r in zip(pairs, ranked(view, pairs))
+            ]
+
         return SearchBranches(
             kb=kb,
             index_id=view.kb.index_id,
@@ -549,9 +573,11 @@ def create_app(
             k=body.k,
             method=view.method,
             vector_available=branches["vector"] is not None,
-            bm25=ranked(view, branches["bm25"]),
-            vector=ranked(view, branches["vector"]) if branches["vector"] is not None else None,
-            fused=ranked(view, branches["fused"]) if branches["fused"] is not None else None,
+            rrf_pool=RRF_POOL,
+            rrf_k=RRF_K,
+            bm25=hits(branches["bm25"]),
+            vector=hits(branches["vector"]) if branches["vector"] is not None else None,
+            fused=hits(branches["fused"]) if branches["fused"] is not None else None,
         )
 
     @app.post(

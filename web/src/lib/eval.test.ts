@@ -12,7 +12,15 @@ import {
   loadTestset,
 } from "./evalData";
 
-const r = (chunk_id: string, rank: number): Ranked => ({ rank, score: 1 / rank, chunk_id, doc: "s1", page_label: "1-1", pdf_page: 5 });
+// 候選池名次（各分支前 20）：a、b 兩邊都有；c 只在 BM25；d 只在向量；e 兩邊都在前 20、但都不在前 3；
+// f 只在 BM25 前 3，向量排第 8（仍在前 20）——這正是不能標成「僅 BM25」的情況（審查 S1）。
+const POOL: Record<string, [number | null, number | null]> = {
+  a: [1, 3], b: [2, 1], c: [3, null], d: [null, 2], e: [9, 12], f: [3, 8],
+};
+const r = (chunk_id: string, rank: number): Ranked => ({
+  rank, score: 1 / rank, chunk_id, doc: "s1", page_label: "1-1", pdf_page: 5,
+  bm25_rank: POOL[chunk_id]![0], vector_rank: POOL[chunk_id]![1],
+});
 
 describe("align", () => {
   const branches = {
@@ -21,7 +29,7 @@ describe("align", () => {
     fused: [r("b", 1), r("a", 2), r("e", 3)],
   };
 
-  it("finds each chunk's rank in the other columns and single-branch chunks", () => {
+  it("finds each chunk's position in the other columns and single-branch chunks", () => {
     const out = align(branches);
     expect(out.bm25!.map((x) => [x.chunk_id, x.ranks, x.onlyIn])).toEqual([
       ["a", { bm25: 1, vector: 3, fused: 2 }, null],
@@ -29,9 +37,18 @@ describe("align", () => {
       ["c", { bm25: 3, vector: null, fused: null }, "bm25"],
     ]);
     expect(out.vector!.find((x) => x.chunk_id === "d")!.onlyIn).toBe("vector");
-    // RRF 用各分支前 20 名融合，可能帶入兩欄前 k 名以外的片段
-    expect(out.fused!.find((x) => x.chunk_id === "e")!.ranks).toEqual({ bm25: null, vector: null, fused: 3 });
+    // RRF 用各分支前 20 名融合，可能帶入兩欄前 k 名以外的片段；它兩邊都有貢獻，不是單一分支
+    const e = out.fused!.find((x) => x.chunk_id === "e")!;
+    expect([e.ranks, e.bm25_rank, e.vector_rank, e.onlyIn]).toEqual([{ bm25: null, vector: null, fused: 3 }, 9, 12, null]);
     expect(overlap(branches)).toBe(2);
+  });
+
+  it("judges single-branch chunks by the RRF pool, not by the top k", () => {
+    // f 在 BM25 前 3，但不在向量前 3（向量排第 8）：兩分支都計入 RRF，不得標成「僅 BM25」
+    const out = align({ bm25: [r("f", 1), r("c", 2)], vector: [r("d", 1), r("b", 2)], fused: [r("f", 1), r("d", 2)] });
+    for (const column of [out.bm25!, out.fused!]) expect(column.find((x) => x.chunk_id === "f")!.onlyIn).toBeNull();
+    expect(out.bm25!.find((x) => x.chunk_id === "c")!.onlyIn).toBe("bm25");
+    expect(out.fused!.find((x) => x.chunk_id === "d")!.onlyIn).toBe("vector");
   });
 
   it("does not claim single-branch chunks when there are no vectors", () => {

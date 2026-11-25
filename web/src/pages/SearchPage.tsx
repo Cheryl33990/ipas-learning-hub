@@ -17,10 +17,19 @@ function score(x: number | null): string {
   return Math.abs(x) >= 1 ? x.toFixed(2) : x.toFixed(4);
 }
 
+/** 其他欄的標籤：BM25／向量顯示該分支在 RRF 候選池中的名次，RRF 顯示是否在融合前 k 名。 */
+function otherTag(r: AlignedRow, b: Branch, k: number, pool: number): { text: string; absent: boolean } {
+  if (b === "fused") return r.ranks.fused === null ? { text: `${TITLE.fused} >${k}`, absent: true } : { text: `${TITLE.fused} #${r.ranks.fused}`, absent: false };
+  const rank = b === "bm25" ? r.bm25_rank : r.vector_rank;
+  return rank === null ? { text: `${TITLE[b]} 前 ${pool} 名外`, absent: true } : { text: `${TITLE[b]} #${rank}`, absent: false };
+}
+
 function Column({
   branch,
   rows,
   k,
+  pool,
+  vectorAvailable,
   hovered,
   selected,
   onHover,
@@ -29,6 +38,8 @@ function Column({
   branch: Branch;
   rows: AlignedRow[] | null;
   k: number;
+  pool: number;
+  vectorAvailable: boolean;
   hovered?: string;
   selected?: string;
   onHover: (id?: string) => void;
@@ -46,7 +57,7 @@ function Column({
       ) : (
         <ol className="ranked">
           {rows.map((r) => {
-            const others = BRANCHES.filter((b) => b !== branch);
+            const others = BRANCHES.filter((b) => b !== branch && (vectorAvailable || b === "bm25"));
             const classes = [r.chunk_id === hovered ? "hover" : "", r.chunk_id === selected ? "sel" : "", r.onlyIn ? "only" : ""];
             return (
               <li
@@ -62,12 +73,15 @@ function Column({
                 <span className="small muted"> 頁碼 {r.page_label}</span>
                 <span className="small score">{score(r.score)}</span>
                 <span className="tags small">
-                  {others.map((b) => (
-                    <span key={b} className={`tag ${r.ranks[b] === null ? "absent" : ""}`}>
-                      {TITLE[b]} {r.ranks[b] === null ? `>${k}` : `#${r.ranks[b]}`}
+                  {others.map((b) => {
+                    const tag = otherTag(r, b, k, pool);
+                    return <span key={b} className={`tag ${tag.absent ? "absent" : ""}`}>{tag.text}</span>;
+                  })}
+                  {r.onlyIn && (
+                    <span className="tag only" title={`只有 ${TITLE[r.onlyIn]} 的前 ${pool} 名含此片段，RRF 分數只來自這個分支`}>
+                      僅 {TITLE[r.onlyIn]}
                     </span>
-                  ))}
-                  {r.onlyIn && <span className="tag only">僅 {TITLE[r.onlyIn]}</span>}
+                  )}
                 </span>
               </li>
             );
@@ -112,7 +126,7 @@ export function SearchPage({ kb, q, k }: { kb: string; q?: string; k: number }) 
       <header className="document-page-heading"><h1>檢索除錯</h1><p>比較即時檢索排名並查閱片段證據。</p></header>
       <p className="muted small">
         同一個問題在 BM25、向量與 RRF 融合下各自撈到哪些片段。RRF 由兩個分支各取前 20 名融合，所以融合欄可能出現兩欄前 {k}{" "}
-        名以外的片段（標為「&gt;{k}」）。
+        名以外的片段。每列標示該片段在 BM25／向量前 20 名中的名次（RRF 只計這些名次）；「僅 BM25」「僅 向量」表示另一分支的前 20 名沒有它。
         {info && ` serve 回答時使用：${info.method}；索引 ${info.index_id.slice(0, 12)}…`}
       </p>
       <form
@@ -160,6 +174,8 @@ export function SearchPage({ kb, q, k }: { kb: string; q?: string; k: number }) 
                 branch={b}
                 rows={aligned[b]}
                 k={k}
+                pool={result.state === "ready" && result.data ? result.data.rrf_pool : 20}
+                vectorAvailable={result.state === "ready" && !!result.data?.vector_available}
                 hovered={hovered}
                 selected={selected}
                 onHover={setHovered}

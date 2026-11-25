@@ -308,24 +308,6 @@ export interface components {
             /** Chunks */
             chunks: components["schemas"]["ChunkView"][];
         };
-        /** RankedChunk */
-        RankedChunk: {
-            /** Rank */
-            rank: number;
-            /**
-             * Score
-             * @description bm25：BM25 分數；vector：餘弦相似度；fused：RRF 分數
-             */
-            score: number | null;
-            /** Chunk Id */
-            chunk_id: string;
-            /** Doc */
-            doc: string;
-            /** Page Label */
-            page_label: string;
-            /** Pdf Page */
-            pdf_page: number | null;
-        };
         /** SearchBranches */
         SearchBranches: {
             /** Kb */
@@ -344,15 +326,53 @@ export interface components {
             method: "bm25" | "vector" | "hybrid";
             /** Vector Available */
             vector_available: boolean;
+            /**
+             * Rrf Pool
+             * @description RRF 每個分支納入融合的候選數
+             */
+            rrf_pool: number;
+            /**
+             * Rrf K
+             * @description RRF 常數
+             */
+            rrf_k: number;
             /** Bm25 */
-            bm25: components["schemas"]["RankedChunk"][];
+            bm25: components["schemas"]["SearchHit"][];
             /** Vector */
-            vector: components["schemas"]["RankedChunk"][] | null;
+            vector: components["schemas"]["SearchHit"][] | null;
             /**
              * Fused
-             * @description RRF（常數 60，兩分支各取前 20）
+             * @description RRF（常數 rrf_k，兩分支各取前 rrf_pool）
              */
-            fused: components["schemas"]["RankedChunk"][] | null;
+            fused: components["schemas"]["SearchHit"][] | null;
+        };
+        /** SearchHit */
+        SearchHit: {
+            /** Rank */
+            rank: number;
+            /**
+             * Score
+             * @description bm25：BM25 分數；vector：餘弦相似度；fused：RRF 分數
+             */
+            score: number | null;
+            /** Chunk Id */
+            chunk_id: string;
+            /** Doc */
+            doc: string;
+            /** Page Label */
+            page_label: string;
+            /** Pdf Page */
+            pdf_page: number | null;
+            /**
+             * Bm25 Rank
+             * @description 在 BM25 分支的名次；只計 RRF 納入融合的前 rrf_pool 名，不在其中為 null（對 RRF 沒有貢獻）
+             */
+            bm25_rank: number | null;
+            /**
+             * Vector Rank
+             * @description 在向量分支的名次；只計 RRF 納入融合的前 rrf_pool 名，不在其中或沒有向量時為 null
+             */
+            vector_rank: number | null;
         };
         /** SearchRequest */
         SearchRequest: {
@@ -376,6 +396,24 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** RankedChunk */
+        RankedChunk: {
+            /** Rank */
+            rank: number;
+            /**
+             * Score
+             * @description bm25：BM25 分數；vector：餘弦相似度；fused：RRF 分數
+             */
+            score: number | null;
+            /** Chunk Id */
+            chunk_id: string;
+            /** Doc */
+            doc: string;
+            /** Page Label */
+            page_label: string;
+            /** Pdf Page */
+            pdf_page: number | null;
         };
         /** RetrievalEvent */
         RetrievalEvent: {

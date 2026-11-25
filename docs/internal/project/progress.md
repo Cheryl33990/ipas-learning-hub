@@ -6,6 +6,36 @@ updated: 2026-11-25
 
 # 進度與接手
 
+目前階段與前進判斷（2026-11-25，修正審查 S1、I1）：使用者指示先修 S1、I1 並補測試。修正在 `fix/web-rrf-pool-and-stream-idle`（基於 `2413b2e`），尚未提交或推送。詳見 [審查報告第 6 節](validation/2026-11-25-independent-review-phase-2-web.md#6修正紀錄2026-11-25使用者指示先修-s1i1)。
+
+- S1：搜尋 API 每一列多了 `bm25_rank`／`vector_rank`（RRF 候選池即各分支前 20 名中的名次），並多了 `rrf_pool`、`rrf_k`。前端改用候選池判定「僅 X」。演算法不變，聊天的 schema 不變。
+- I1：`streamChat` 超過 40 秒沒有收到任何資料（含心跳）就以失敗結束。開發 proxy 在 serve 中途結束時，會立刻中斷瀏覽器端的連線。
+- 測法與證據：
+  - 新增 pytest 2 項、Vitest 5 項。8 種回歸破壞都至少讓 1 項測試失敗。
+  - pytest 234 passed、8 skipped；Vitest 33 passed；ruff、OpenAPI、demo、typecheck、build 都通過。
+  - 無介面 Chrome 確認 RRF 標籤正確；殺掉 serve 後不到 1 秒就顯示失敗與重送按鈕；六種聊天情境回歸正常。
+- 未達條件：40 秒閒置計時只有單元測試涵蓋。pg store、I2～I4 與次要項尚未處理。修正者與審查者是同一個 AI 工具，還需要獨立審查。
+- 下一個動作：由使用者審查 diff，決定是否提交、開 PR，以及其餘項目的處理方式。
+
+目前階段與前進判斷（2026-11-25，Phase 2 網頁功能獨立 AI 審查）：使用者指示以審查者角色檢核 Codex 開發的檢索除錯頁、評估儀表板與聊天串流。這一輪只新增審查報告並更新本檔，沒有修改程式、測試或設定。這是 AI 審查，不等於獨立真人批准。
+
+- 被審範圍與版本：`feat/web-retrieval-eval` 與 `feat/web-chat` 已合併，所以改審 `b8a1ec0..2413b2e`（PR #43–#45），被測 `main` = `2413b2e`。[審查報告](validation/2026-11-25-independent-review-phase-2-web.md) 記錄指令、證據、重現方式與未驗證項目。
+- 重新執行的結果：
+  - ruff、OpenAPI 檢查、demo、前端 typecheck、build 都通過。
+  - Vitest 28 項通過。
+  - pytest 232 passed、8 skipped。需改用 `--basetemp`，因為審查沙箱不能寫系統暫存資料夾。
+  - 前端 lint 與 Playwright 在 repo 中不存在。
+- 確認沒問題的部分：
+  - 從原始逐題資料重算評估數字，與彙總、README、畫面一致，0 項不符。
+  - 合成資料上除錯 API、`KnowledgeBase.search` 與獨立重算的 RRF 一致。
+  - 六種情境中，草稿從沒有和「有依據」狀態同時出現。
+  - `/v1` 的舊測試 40 項通過。
+- 主要發現：
+  - 嚴重：S1 檢索除錯頁的「僅 BM25／僅 向量」只看前 k 名。兩個分支前 20 名都有貢獻的 RRF 第 1 名被標成「僅 向量」。
+  - 重要：I1 經 Vite proxy 時，後端中途終止會讓前端無限停在「生成中（草稿）」。I2 檢索除錯頁沒有顯示 embedding revision。I3 破壞測試有 4 項全綠（RRF 前 20 截斷、草稿以有依據樣式呈現、final 不取代草稿、前端 fused 順序），也沒有元件測試與 e2e。I4 誤引句沒有 README 所說的 ⚠。
+- 未驗證：pg store（沒有資料庫）、PDF 上的標亮（合成索引沒有 PDF）、真實索引與 vLLM、深色模式與手機寬度。
+- 前進判斷與下一個動作：停在使用者決策。由使用者決定要修哪些問題、用哪個工具修。建議順序為 S1 → I1 → I3 → I2 → I4。
+
 目前階段與前進判斷（2026-11-25，Phase 2 本機提交）：依使用者授權分成工作台與評估、文件與證據、聊天與檢索，以及公開文件四個本機提交。隔離快照依序通過型別檢查、24／25／28 項 Vitest 與正式 build。Python 測試共 232 項通過，8 項未設定資料庫連線的整合測試略過。Vite 保留既有 bundle 大小提示。
 
 - 中英文 README 和 [系統架構](../../architecture.md) 同步更新正式入口、證據流程、聊天串流與評估資料來源。[真實端到端驗證](validation/2026-11-25-rag-phase-2-live.md) 保留測試範圍，實拍留在 Git 忽略的 `data/review/`。本機分支整理完畢，遠端 PR 與發佈另行處理。

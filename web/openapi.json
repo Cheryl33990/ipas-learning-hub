@@ -903,7 +903,102 @@
         ],
         "title": "PageView"
       },
-      "RankedChunk": {
+      "SearchBranches": {
+        "properties": {
+          "kb": {
+            "type": "string",
+            "title": "Kb"
+          },
+          "index_id": {
+            "type": "string",
+            "title": "Index Id"
+          },
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "k": {
+            "type": "integer",
+            "title": "K"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "bm25",
+              "vector",
+              "hybrid"
+            ],
+            "title": "Method",
+            "description": "serve 回答時使用的檢索方法"
+          },
+          "vector_available": {
+            "type": "boolean",
+            "title": "Vector Available"
+          },
+          "rrf_pool": {
+            "type": "integer",
+            "title": "Rrf Pool",
+            "description": "RRF 每個分支納入融合的候選數"
+          },
+          "rrf_k": {
+            "type": "integer",
+            "title": "Rrf K",
+            "description": "RRF 常數"
+          },
+          "bm25": {
+            "items": {
+              "$ref": "#/components/schemas/SearchHit"
+            },
+            "type": "array",
+            "title": "Bm25"
+          },
+          "vector": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SearchHit"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vector"
+          },
+          "fused": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SearchHit"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fused",
+            "description": "RRF（常數 rrf_k，兩分支各取前 rrf_pool）"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kb",
+          "index_id",
+          "query",
+          "k",
+          "method",
+          "vector_available",
+          "rrf_pool",
+          "rrf_k",
+          "bm25",
+          "vector",
+          "fused"
+        ],
+        "title": "SearchBranches"
+      },
+      "SearchHit": {
         "properties": {
           "rank": {
             "type": "integer",
@@ -943,6 +1038,30 @@
               }
             ],
             "title": "Pdf Page"
+          },
+          "bm25_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bm25 Rank",
+            "description": "在 BM25 分支的名次；只計 RRF 納入融合的前 rrf_pool 名，不在其中為 null（對 RRF 沒有貢獻）"
+          },
+          "vector_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vector Rank",
+            "description": "在向量分支的名次；只計 RRF 納入融合的前 rrf_pool 名，不在其中或沒有向量時為 null"
           }
         },
         "type": "object",
@@ -952,92 +1071,11 @@
           "chunk_id",
           "doc",
           "page_label",
-          "pdf_page"
+          "pdf_page",
+          "bm25_rank",
+          "vector_rank"
         ],
-        "title": "RankedChunk"
-      },
-      "SearchBranches": {
-        "properties": {
-          "kb": {
-            "type": "string",
-            "title": "Kb"
-          },
-          "index_id": {
-            "type": "string",
-            "title": "Index Id"
-          },
-          "query": {
-            "type": "string",
-            "title": "Query"
-          },
-          "k": {
-            "type": "integer",
-            "title": "K"
-          },
-          "method": {
-            "type": "string",
-            "enum": [
-              "bm25",
-              "vector",
-              "hybrid"
-            ],
-            "title": "Method",
-            "description": "serve 回答時使用的檢索方法"
-          },
-          "vector_available": {
-            "type": "boolean",
-            "title": "Vector Available"
-          },
-          "bm25": {
-            "items": {
-              "$ref": "#/components/schemas/RankedChunk"
-            },
-            "type": "array",
-            "title": "Bm25"
-          },
-          "vector": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/RankedChunk"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Vector"
-          },
-          "fused": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/RankedChunk"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Fused",
-            "description": "RRF（常數 60，兩分支各取前 20）"
-          }
-        },
-        "type": "object",
-        "required": [
-          "kb",
-          "index_id",
-          "query",
-          "k",
-          "method",
-          "vector_available",
-          "bm25",
-          "vector",
-          "fused"
-        ],
-        "title": "SearchBranches"
+        "title": "SearchHit"
       },
       "SearchRequest": {
         "properties": {
@@ -1100,6 +1138,59 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "RankedChunk": {
+        "properties": {
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "bm25：BM25 分數；vector：餘弦相似度；fused：RRF 分數",
+            "title": "Score"
+          },
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "doc": {
+            "title": "Doc",
+            "type": "string"
+          },
+          "page_label": {
+            "title": "Page Label",
+            "type": "string"
+          },
+          "pdf_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Page"
+          }
+        },
+        "required": [
+          "rank",
+          "score",
+          "chunk_id",
+          "doc",
+          "page_label",
+          "pdf_page"
+        ],
+        "title": "RankedChunk",
+        "type": "object"
       },
       "RetrievalEvent": {
         "properties": {
