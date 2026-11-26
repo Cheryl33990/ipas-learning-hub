@@ -6,6 +6,14 @@ updated: 2026-11-26
 
 # 進度與接手
 
+目前階段與前進判斷（2026-11-26，手機寬度與 pg store 實測）：使用者指示實測審查時未驗證的手機寬度與 pg store。分支 `test/mobile-width-and-pg-store`，尚未提交。詳見 [審查報告第 9 節](validation/2026-11-25-independent-review-phase-2-web.md#9實測紀錄2026-11-26手機寬度與-pg-store)。
+
+- pg store：臨時 pgvector 容器（用完即刪，沒有動使用者的資料庫）。17 項 pg 測試全跑通過；正式索引 `ce5090f4…` 以 209 個查詢 × k=1／5／20 比對檔案索引，三分支、候選池、`bm25_matched`、`search()` 與觀測 API 都 0 項不符。
+- 手機寬度：375／768 px 共 16 個頁面組合，只有評估研究頁被長版本字串撐寬；已修 `.facts` 格線並新增 `e2e/mobile.spec.ts`（6 頁）。回退修正時測試會失敗。
+- 證據：typecheck、lint、Vitest 43 passed、build、Playwright 15 passed。
+- 未達條件：實機與 Safari、鍵盤與螢幕閱讀器、深色模式對比度未系統性檢查；`serve --store pg` 整套服務只由既有 pytest 涵蓋。實測者與修正者是同一個 AI 工具。
+- 下一個動作：使用者決定是否提交、開 PR。
+
 目前階段與前進判斷（2026-11-26，前端 lint／Playwright 與審查次要項 1～7）：PR #47（I2～I4）已依使用者指示提交、開 PR 並合併（`f678f62`；CI 第一次因測試映像沒有前端原始碼而失敗，補上略過條件後通過）。使用者接著指示處理「lint／Playwright」與「次要項 1～7」。修正在 `chore/web-lint-e2e-minor`，尚未提交。詳見 [審查報告第 8 節](validation/2026-11-25-independent-review-phase-2-web.md#8修正紀錄2026-11-26lintplaywright-與次要項-17)。
 
 - lint：ESLint＋typescript-eslint＋react-hooks 規則，`npm run lint` 進 CI。既有 7 處「來源改變時重設本地狀態」與 1 處 render 中讀 ref，用逐行註解標為例外並寫明理由，改寫另案評估。

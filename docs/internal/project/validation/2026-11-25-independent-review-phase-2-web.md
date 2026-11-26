@@ -306,6 +306,29 @@ PR #47（I2～I4）由使用者指示提交並合併後，使用者指示處理�
 - 依賴與授權：新增 134 個開發用套件（不進入網頁）。BlueOak-1.0.0（minimatch 等 4 個）與 CC-BY-4.0（caniuse-lite）不在專案原本接受的授權類別內，使用者 2026-11-26 同意接受，記於 THIRD_PARTY_NOTICES。`npm audit` 有 1 項中度風險，只影響 lint 工具。
 - 仍未處理：手機寬度、pg store 的實測；深色模式只截圖確認顏色，沒有系統性檢查對比度。
 
+## 9．實測紀錄（2026-11-26，手機寬度與 pg store）
+
+使用者指示實測第 4 節列為未驗證的手機寬度與 pg store。分支 `test/mobile-width-and-pg-store`，基於 `90ff1f8`。實測者與先前的修正者是同一個 AI 工具。
+
+**pg store**
+- 環境：本機另開臨時 pgvector 容器（CI 用的同一映像 `pgvector/pgvector:0.8.6-pg17`，只綁 127.0.0.1:55432，測試專用密碼），沒有使用或修改使用者的資料庫 volume。結束後刪除容器，以及這次建立的匿名 volume（以建立時間與 PG17 資料目錄確認）。
+- 合成測試：`PG_TEST_DSN` 指向臨時資料庫，`tests/test_pgstore.py` 17 項全部執行並通過（含 `test_observability_api_serves_pg_store_like_the_file_index`）。另查 CI：主機上的 pytest 也是 17 項全跑，只有容器內那份略過。
+- 真實資料：把正式索引 `ce5090f4…`（1,389 個片段、bge-m3 向量）載入臨時資料庫，與檔案索引共用同一個查詢編碼器比對：
+  - 查詢：本機執行紀錄中的 203 個真實問題（去重）加 6 個邊界查詢（純英文、單一字元、完全不相干的字等）。報告只記數量，不記題目內容。
+  - `search_branches` 在 k=1、5、20 共 627 組：BM25、向量、RRF 三分支順序、候選池名次、`bm25_matched` **0 項不符**；分數最大差 2.7e-7。
+  - `search()` 三種方法前 5 名：**0 項不符**。
+  - 觀測 API `/api/kb/{kb}/search`（k=8）40 組：每列的 chunk_id、兩分支名次、`bm25_matched`、索引 ID 與 embedding 資訊 **0 項不符**。
+  - 速度（含查詢編碼，CPU）：檔案約 169 ms、pg 約 176 ms／查詢。
+- 限制：沒有經過 `serve --store pg --routes` 的整套服務與聊天頁；那條路徑由 `test_pg_cli_routes_explicit_knowledge_base_and_rejects_ambiguity` 涵蓋。腳本在審查暫存區，不進版控。
+
+**手機寬度**
+- 方法：合成 serve＋Vite，Playwright Chromium 以 375 px（iPhone 13 Mini）與 768 px 開啟文件管理→文件頁、檢索除錯（含選取片段）、無向量的檢索頁、評估總覽、實驗比較、評估研究、聊天（送出後開啟證據檢查器）。檢查整頁是否能橫向捲動，並列出超出視窗、且沒有被可捲動容器包住的元素；另逐頁看截圖。
+- 發現：375 px 的評估研究頁可橫向捲動到 426 px。原因是「程式」欄位的版本字串（`c82fcb1a…+dirty`）沒有斷行點，`.facts` 的格線用 `1fr`，被最長內容撐寬。
+- 修正：`.facts` 改用 `minmax(0, 1fr)`，`dd` 加 `overflow-wrap: anywhere`。修正後 16 個頁面／寬度組合都沒有橫向溢出。截圖看過：檢索三欄在窄螢幕改為上下排列，聊天的 ⚠ 說明與證據檢查器、文件頁的完整索引 ID 都可正常換行閱讀。
+- 測試：新增 `web/e2e/mobile.spec.ts`，在 375 px 檢查 6 個頁面沒有整頁橫向捲動。把 CSS 修正改回去時，評估研究頁的測試會失敗。
+- 完整檢查：typecheck、lint、Vitest **43 passed**、build、Playwright **15 passed**。
+- 限制：只測 Chromium 的模擬裝置，沒有在實機或 Safari 上測；鍵盤操作、螢幕閱讀器與深色模式對比度仍未系統性檢查。
+
 ## 附錄 A：評估數字重算腳本
 
 從 repo 根目錄執行 `uv run --no-sync python recompute_eval.py`，需要本機的 `data/evaluation/`。實際輸出：`FAILS: 0`。
