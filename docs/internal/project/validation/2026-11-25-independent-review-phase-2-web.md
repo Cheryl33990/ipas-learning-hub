@@ -224,6 +224,50 @@ related: [../progress.md, ../decisions/ADR-001-fastapi-and-vite-react.md, ../../
   - 六種聊天情境的回歸：草稿與狀態同時出現的樣本數仍是 0。
 - 未驗證：40 秒閒置計時在真實瀏覽器裡實際到期的情況。proxy 的修正會先讓連線立刻中斷，所以瀏覽器實驗走不到計時器；這部分只由 fake timers 單元測試涵蓋。pg store 仍未實測。
 
+## 7．修正紀錄（2026-11-25，I2～I4）
+
+使用者合併 PR #46（S1、I1）後，指示接續處理 I2～I4。修正在分支 `fix/web-review-i2-i4`，基於 `76f97f9`。修正者與審查者是同一個 AI 工具，所以這裡的自查不能取代獨立審查。
+
+**I2 的修法**
+- 搜尋 API 回應多了 `embedding`：索引記錄的嵌入模型名稱、revision 與維度，沒有向量時為 null。這個資料原本 `/api/kb` 已經在用，現在抽成共用函式 `embedding_info`。
+- 檢索除錯頁新增「資料版本」列，顯示完整的索引 ID、嵌入模型 revision、維度與 serve 的檢索方法。有檢索結果時，以搜尋回應本身的版本為準；尚未檢索時，先顯示知識庫清單記錄的版本。
+
+**I3 的修法（元件測試）**
+- 把聊天的一輪（`ChatTurn.tsx`）和檢索欄位（`SearchColumns.tsx`）拆成不依賴 PDF 的元件。新增 `components.test.tsx`，用 React 內建的 `react-dom/server` 渲染後檢查畫面，沒有新增依賴。Vitest 的 include 也改成收 `.test.tsx` 檔。
+- 檢查的項目：
+  - 草稿期間沒有「有依據」狀態。
+  - final 之後草稿消失。
+  - retry、error、串流中斷都會丟棄草稿；停止顯示時，草稿仍標為未核對。
+  - 三欄的顯示順序等於 API 回傳的順序。
+  - 候選池名次的標籤正確。
+  - 畫面上顯示完整的版本資訊。
+- 原審查中測試全綠的 3 種缺陷（草稿以有依據樣式呈現、final 不取代草稿、前端 fused 順序反轉）現在都會讓測試失敗。
+
+**I4 的修法**
+- 新增 `segmentWarnings`：與 `rag.SUPPORT_WARNINGS`／`render_text` 用相同的措辭與順序。依序是：
+  - 模型核對：部分支持、未直接寫出、未完成核對，三者分開寫。
+  - 「引用可能不支持此句：<字詞核對原因>」。
+  - 來源警告（例如「此句沒有引用，未經核對」）。
+- 每項各自一行，前面加 ⚠，取代原本籠統的「引用核對有疑慮」。
+- 新增 pytest `test_web_chat_warnings_use_the_same_wording_as_v1`：前端或後端任一邊改字，這個測試都會失敗。
+
+**驗證結果**
+- 回歸破壞測試：以下 9 種變體都至少讓 1 項測試失敗。
+  - 草稿以有依據樣式呈現、final 不取代草稿、fused 順序反轉。
+  - ⚠ 退回「引用核對有疑慮」、未完成核對與部分支持混為一談、前端與後端措辭不同步。
+  - API 不回傳 embedding、畫面只顯示索引前 12 碼、畫面不顯示 revision。
+  - 「只顯示前 12 碼」第一次沒被抓到，原因是 `title` 屬性仍含完整 ID。之後把測試改成檢查畫面上實際顯示的文字，才抓到。
+- 完整檢查：ruff check／format、OpenAPI 檢查、pytest **235 passed、8 skipped**、demo、typecheck、Vitest **40 passed**、`schema.d.ts` 與重新產生的版本一致、build，全部通過。
+- 瀏覽器（無介面 Chrome，合成索引）：
+  - 檢索頁在檢索前後都顯示完整的 64 碼索引 ID 與 `rev-abc123`，1440 px 寬時沒有橫向溢出。
+  - mis-cited 句顯示「⚠ 引用可能不支持此句：引用片段中找不到：fine-tuning」。
+  - 六種聊天情境的回歸：草稿與狀態同時出現的樣本數仍是 0。
+- 環境備註：在這個審查環境中，從小寫磁碟代號 `c:\` 的工作目錄執行 Vitest，所有測試檔都會出現「failed to find the current suite」；改從 `C:\` 執行則正常。這是工具環境的問題，與專案無關。期間曾用 `vitest --clearCache` 清掉可重建的 Vitest 快取，對結果沒有影響。
+- 仍未處理：
+  - 前端 lint 與 Playwright e2e：兩者都需要新增依賴並下載套件（Playwright 還要下載瀏覽器），所以留待使用者決定。
+  - 次要項 1～7。
+  - 手機寬度、深色模式，以及 pg store 都未實測。
+
 ## 附錄 A：評估數字重算腳本
 
 從 repo 根目錄執行 `uv run --no-sync python recompute_eval.py`，需要本機的 `data/evaluation/`。實際輸出：`FAILS: 0`。

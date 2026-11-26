@@ -111,6 +111,28 @@ export interface Generation {
   validation?: string;
 }
 
+/** 與後端 rag.SUPPORT_WARNINGS 相同的文字，畫面與 /v1（AnythingLLM）的 ⚠ 說法一致。 */
+export const SUPPORT_WARNINGS = {
+  unsupported: "引用片段沒有直接寫出此句",
+  partial: "引用片段只支持此句的一部分",
+  unverified: "此句未完成核對",
+} as const;
+
+/**
+ * 一句回答要附的 ⚠ 說明（不含 ⚠ 符號），順序與 rag.render_text 相同：
+ * 模型核對（部分支持、未直接支持、未完成核對分開寫）→ 字詞核對的原因 → 程式層的來源警告。
+ */
+export function segmentWarnings(segment: Segment): string[] {
+  const out: string[] = [];
+  const support = segment.check?.support;
+  if (support && support.verdict !== "supported") {
+    out.push(`模型核對：${SUPPORT_WARNINGS[support.verdict]}${support.note ? `（${support.note}）` : ""}`);
+  }
+  if (segment.check?.flagged) out.push(`引用可能不支持此句：${segment.check.reasons.join("；")}`);
+  for (const warning of segment.warnings ?? []) out.push(warning);
+  return out;
+}
+
 export function generationOf(final: FinalEvent): Generation {
   const g = final.generation as Partial<Generation>;
   return {

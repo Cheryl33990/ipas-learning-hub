@@ -727,3 +727,14 @@ th.num {
 @media (max-width: 1000px) {
   .citations { position: static; max-height: none; overflow: visible; }
 }
+
+/* 檢索除錯頁的資料版本：完整索引 ID 與 revision 可換行，不撐開版面 */
+.search-version .version-id {
+  overflow-wrap: anywhere;
+}
+
+/* 回答句的 ⚠ 說明各自一行，與 /v1 文字相同 */
+.segment .segment-warning {
+  display: block;
+  margin-top: 2px;
+}

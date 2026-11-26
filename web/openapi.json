@@ -935,6 +935,17 @@
             "type": "boolean",
             "title": "Vector Available"
           },
+          "embedding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmbeddingInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "索引記錄的嵌入模型與 revision（檢索資料的版本）；索引沒有向量時為 null"
+          },
           "rrf_pool": {
             "type": "integer",
             "title": "Rrf Pool",
@@ -990,6 +1001,7 @@
           "k",
           "method",
           "vector_available",
+          "embedding",
           "rrf_pool",
           "rrf_k",
           "bm25",

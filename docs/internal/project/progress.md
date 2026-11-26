@@ -6,6 +6,22 @@ updated: 2026-11-25
 
 # 進度與接手
 
+目前階段與前進判斷（2026-11-25，修正審查 I2～I4）：PR #46 已由使用者合併（`76f97f9`），接續處理 I2～I4。修正在 `fix/web-review-i2-i4`，尚未提交。詳見 [審查報告第 7 節](validation/2026-11-25-independent-review-phase-2-web.md#7修正紀錄2026-11-25i2i4)。
+
+- I2：搜尋 API 多了 `embedding` 欄位。檢索除錯頁顯示完整的索引 ID、嵌入模型 revision 與維度，並以搜尋回應本身的版本為準。
+- I3：聊天輪次與檢索欄位拆成獨立元件，用 `react-dom/server` 寫元件測試，沒有新增依賴。原本測試全綠的 3 種缺陷現在都會被抓到。
+- I4：回答句的 ⚠ 說明改用與 `/v1` 相同的措辭；模型核對中的「部分支持」「未直接寫出」「未完成核對」分開顯示。另有 pytest 鎖住前後端措辭一致。
+- 證據：
+  - 回歸破壞測試 9 種都被抓到。
+  - pytest 235 passed、8 skipped；Vitest 40 passed；ruff、OpenAPI、demo、typecheck、build 都通過。
+  - 無介面 Chrome 確認版本資訊、⚠ 說明，以及六種聊天情境的回歸。
+- 未達條件：
+  - 前端 lint、Playwright 需要新增依賴與下載，待使用者決定。
+  - 次要項 1～7 尚未處理。
+  - 手機寬度、深色模式與 pg store 未實測。
+  - 修正者與審查者是同一個 AI 工具，還需要獨立審查。
+- 下一個動作：由使用者審查 diff，決定是否提交、開 PR，以及 lint／Playwright 與次要項的處理方式。
+
 目前階段與前進判斷（2026-11-25，修正審查 S1、I1）：使用者指示先修 S1、I1 並補測試。修正在 `fix/web-rrf-pool-and-stream-idle`（基於 `2413b2e`），尚未提交或推送。詳見 [審查報告第 6 節](validation/2026-11-25-independent-review-phase-2-web.md#6修正紀錄2026-11-25使用者指示先修-s1i1)。
 
 - S1：搜尋 API 每一列多了 `bm25_rank`／`vector_rank`（RRF 候選池即各分支前 20 名中的名次），並多了 `rrf_pool`、`rrf_k`。前端改用候選池判定「僅 X」。演算法不變，聊天的 schema 不變。

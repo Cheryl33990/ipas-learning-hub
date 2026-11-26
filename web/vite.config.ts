@@ -53,5 +53,5 @@ export default defineConfig({
     // 評估儀表板在建置時匯入 repo 內 examples/ipas/eval/ 的已版控 JSON；只開放這個資料夾，不開放 data/
     fs: { allow: [".", "../examples/ipas/eval"] },
   },
-  test: { environment: "node", include: ["src/**/*.test.ts"] },
+  test: { environment: "node", include: ["src/**/*.test.{ts,tsx}"] },
 });
