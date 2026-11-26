@@ -6,6 +6,14 @@ updated: 2026-11-26
 
 # 進度與接手
 
+目前階段與前進判斷（2026-11-26，鍵盤操作與深色模式對比度）：使用者指示檢查鍵盤操作與深色模式對比度。分支 `test/keyboard-and-contrast`，尚未提交。詳見 [審查報告第 10 節](validation/2026-11-25-independent-review-phase-2-web.md#10實測紀錄2026-11-26鍵盤操作與深色模式對比度)。
+
+- 對比度：淺色、深色共 14 個頁面狀態，只有深色檢索頁選取列的次要文字是 3.66:1，已改用主文字色。
+- 鍵盤：7 頁 Tab 都能到達所有可操作元素且焦點框可見；略過連結、聊天送出與開引用、停止、檢索選片段、主題切換、評估篩選都能只用鍵盤完成。
+- 測試：新增 `contrast.spec.ts`、`keyboard.spec.ts`（不需新套件）；5 種破壞變體都被抓到。Playwright 41 passed、Vitest 43 passed，typecheck、lint、build 通過。
+- 未達條件：非文字元素的對比、螢幕閱讀器、Firefox／Safari／實機未測。實測者與修正者是同一個 AI 工具。
+- 下一個動作：使用者決定是否提交、開 PR。
+
 目前階段與前進判斷（2026-11-26，手機寬度與 pg store 實測）：使用者指示實測審查時未驗證的手機寬度與 pg store。分支 `test/mobile-width-and-pg-store`，尚未提交。詳見 [審查報告第 9 節](validation/2026-11-25-independent-review-phase-2-web.md#9實測紀錄2026-11-26手機寬度與-pg-store)。
 
 - pg store：臨時 pgvector 容器（用完即刪，沒有動使用者的資料庫）。17 項 pg 測試全跑通過；正式索引 `ce5090f4…` 以 209 個查詢 × k=1／5／20 比對檔案索引，三分支、候選池、`bm25_matched`、`search()` 與觀測 API 都 0 項不符。
