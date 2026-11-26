@@ -326,6 +326,8 @@ export interface components {
             method: "bm25" | "vector" | "hybrid";
             /** Vector Available */
             vector_available: boolean;
+            /** @description 索引記錄的嵌入模型與 revision（檢索資料的版本）；索引沒有向量時為 null */
+            embedding: components["schemas"]["EmbeddingInfo"] | null;
             /**
              * Rrf Pool
              * @description RRF 每個分支納入融合的候選數

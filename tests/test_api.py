@@ -326,6 +326,9 @@ def test_search_returns_three_branches_matching_search(api):
     base, kb = api
     status, _, body = post(base + "/api/kb/ipas/search", {"query": "差分隱私 雜訊", "k": 4})
     assert status == 200 and body["vector_available"] is True and body["method"] == "hybrid"
+    # 審查 I2：回應本身帶出這次檢索所用資料的版本（索引與嵌入模型 revision）
+    assert body["index_id"] == kb.index_id
+    assert body["embedding"] == {"name": "fake", "revision": "r1", "dimensions": 4}
     for branch, method in (("bm25", "bm25"), ("vector", "vector"), ("fused", "hybrid")):
         assert [r["chunk_id"] for r in body[branch]] == [h["id"] for h in kb.search("差分隱私 雜訊", 4, method)]
         assert [r["rank"] for r in body[branch]] == list(range(1, len(body[branch]) + 1))
@@ -358,6 +361,7 @@ def test_search_without_vectors_reports_only_bm25():
     assert body["vector"] is None and body["fused"] is None
     assert [r["chunk_id"] for r in body["bm25"]] == [h["id"] for h in kb.search("差分隱私", 5, "bm25")]
     assert all(r["bm25_rank"] == r["rank"] and r["vector_rank"] is None for r in body["bm25"])
+    assert body["embedding"] is None and body["index_id"] == kb.index_id
 
 
 def test_index_without_chunk_settings_or_pdf_pages_degrades_explicitly():
@@ -713,3 +717,12 @@ def test_openapi_lists_api_paths_and_event_models_only():
 def test_committed_openapi_schema_matches_the_code(capsys):
     root = Path(__file__).resolve().parents[1]
     assert cli.export_openapi(root / "web/openapi.json", check=True) == 0, capsys.readouterr().err
+
+
+def test_web_chat_warnings_use_the_same_wording_as_v1():
+    """審查 I4：聊天頁的 ⚠ 說明與 /v1（rag.render_text）用同一組文字；任一邊改字都要一起改。"""
+    from ipas_hub.rag import SUPPORT_WARNINGS
+
+    source = (Path(__file__).resolve().parents[1] / "web/src/lib/chat.ts").read_text(encoding="utf-8")
+    for verdict, text in SUPPORT_WARNINGS.items():
+        assert f'{verdict}: "{text}"' in source, verdict

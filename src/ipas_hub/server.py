@@ -64,6 +64,12 @@ class EmbeddingInfo(BaseModel):
     dimensions: int
 
 
+def embedding_info(view: "KnowledgeView") -> EmbeddingInfo | None:
+    """索引記錄的嵌入模型；索引沒有向量時為 None。"""
+    embedding = view.kb.payload.get("embedding")
+    return EmbeddingInfo(**{k: embedding[k] for k in ("name", "revision", "dimensions")}) if embedding else None
+
+
 class KnowledgeBaseSummary(BaseModel):
     kb: str = Field(description="知識庫 ID，用於 /api/kb/{kb}")
     index_id: str
@@ -177,6 +183,9 @@ class SearchBranches(BaseModel):
     k: int
     method: Literal["bm25", "vector", "hybrid"] = Field(description="serve 回答時使用的檢索方法")
     vector_available: bool
+    embedding: EmbeddingInfo | None = Field(
+        description="索引記錄的嵌入模型與 revision（檢索資料的版本）；索引沒有向量時為 null"
+    )
     rrf_pool: int = Field(description="RRF 每個分支納入融合的候選數")
     rrf_k: int = Field(description="RRF 常數")
     bm25: list[SearchHit]
@@ -502,7 +511,6 @@ def create_app(
     def list_knowledge_bases() -> KnowledgeBaseList:
         items = []
         for name, view in knowledge.items():
-            embedding = view.kb.payload.get("embedding")
             items.append(
                 KnowledgeBaseSummary(
                     kb=name,
@@ -513,9 +521,7 @@ def create_app(
                     chunks=len(view.kb.chunks),
                     chunk_size=view.kb.payload.get("chunk_size"),
                     chunk_stride=view.kb.payload.get("chunk_stride"),
-                    embedding=EmbeddingInfo(**{k: embedding[k] for k in ("name", "revision", "dimensions")})
-                    if embedding
-                    else None,
+                    embedding=embedding_info(view),
                 )
             )
         return KnowledgeBaseList(knowledge_bases=items)
@@ -573,6 +579,7 @@ def create_app(
             k=body.k,
             method=view.method,
             vector_available=branches["vector"] is not None,
+            embedding=embedding_info(view),
             rrf_pool=RRF_POOL,
             rrf_k=RRF_K,
             bm25=hits(branches["bm25"]),
