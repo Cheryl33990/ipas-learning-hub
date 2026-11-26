@@ -615,6 +615,11 @@ button {
   background: var(--sel);
 }
 
+/* 選取列的底色較深（深色模式）時，次要文字改用主文字色，維持 4.5:1 對比 */
+.ranked li.sel :is(.muted, .tag.absent) {
+  color: var(--text);
+}
+
 .ranked li.only {
   border-left: 3px solid var(--method);
 }
