@@ -199,7 +199,7 @@ h3 {
 
 .facts {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 2px 16px;
   margin: 0 0 12px;
 }
@@ -210,6 +210,8 @@ h3 {
 
 .facts dd {
   margin: 0;
+  /* 雜湊、程式版本這類沒有斷行點的長字串在窄螢幕上換行，不撐寬整個版面 */
+  overflow-wrap: anywhere;
 }
 
 .table-wrap {
