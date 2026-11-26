@@ -723,6 +723,9 @@ def test_web_chat_warnings_use_the_same_wording_as_v1():
     """審查 I4：聊天頁的 ⚠ 說明與 /v1（rag.render_text）用同一組文字；任一邊改字都要一起改。"""
     from ipas_hub.rag import SUPPORT_WARNINGS
 
-    source = (Path(__file__).resolve().parents[1] / "web/src/lib/chat.ts").read_text(encoding="utf-8")
+    path = Path(__file__).resolve().parents[1] / "web/src/lib/chat.ts"
+    if not path.exists():  # 測試映像的 build context 只含 web/openapi.json；主機 CI 的 pytest 仍會檢查
+        pytest.skip("此環境沒有前端原始碼")
+    source = path.read_text(encoding="utf-8")
     for verdict, text in SUPPORT_WARNINGS.items():
         assert f'{verdict}: "{text}"' in source, verdict
