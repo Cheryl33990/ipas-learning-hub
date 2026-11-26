@@ -465,6 +465,11 @@ def test_search_rows_report_each_branch_rank_within_the_rrf_pool():
             assert r["score"] == pytest.approx(fused_score)
     # 測資須涵蓋 S1 的情況：兩分支前 20 都有，但只有一邊在前 5
     assert any(r["bm25_rank"] and r["vector_rank"] and (r["bm25_rank"] <= 5) != (r["vector_rank"] <= 5) for r in rows)
+    # 次要項 3：bm25_rank 為 null 時，bm25_matched 區分「BM25 名次在前 20 之後」與「BM25 分數為 0」
+    positive = {kb.chunks[i]["id"] for i in kb._keyword_ranking(LARGE_QUERY)[0]}
+    assert all(r["bm25_matched"] == (r["chunk_id"] in positive) for r in rows)
+    unranked = [r for r in body["vector"] + body["fused"] if r["bm25_rank"] is None]
+    assert {r["bm25_matched"] for r in unranked} == {True, False}, "測資須同時有兩種情況"
 
 
 # ---- 串流聊天 ----
@@ -608,6 +613,16 @@ def test_chat_json_stream_returns_the_same_shape_as_chat_json():
             lambda t: None,
             opener=lambda r, timeout: FakeResponse([b"data: [DONE]\n"]),
         )
+    # 上游在送出結束訊號前斷線：回報串流中斷，而不是把半截內容當成無效 JSON（審查次要項 4）
+    cut = stream_lines(content)[:2]
+    with pytest.raises(ValueError, match="串流在完成前中斷"):
+        chat_json_stream(
+            LLMConfig("http://127.0.0.1:8000/v1", "m"),
+            "s",
+            "u",
+            lambda t: None,
+            opener=lambda r, timeout: FakeResponse(cut),
+        )
 
 
 def cli_args(**extra):
@@ -721,7 +736,7 @@ def test_committed_openapi_schema_matches_the_code(capsys):
 
 def test_web_chat_warnings_use_the_same_wording_as_v1():
     """審查 I4：聊天頁的 ⚠ 說明與 /v1（rag.render_text）用同一組文字；任一邊改字都要一起改。"""
-    from ipas_hub.rag import SUPPORT_WARNINGS
+    from ipas_hub.rag import BASIS_LABELS, SUPPORT_WARNINGS
 
     path = Path(__file__).resolve().parents[1] / "web/src/lib/chat.ts"
     if not path.exists():  # 測試映像的 build context 只含 web/openapi.json；主機 CI 的 pytest 仍會檢查
@@ -729,3 +744,5 @@ def test_web_chat_warnings_use_the_same_wording_as_v1():
     source = path.read_text(encoding="utf-8")
     for verdict, text in SUPPORT_WARNINGS.items():
         assert f'{verdict}: "{text}"' in source, verdict
+    for basis, text in BASIS_LABELS.items():
+        assert f'{basis}: "{text}"' in source, basis

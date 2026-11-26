@@ -1,16 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { align, overlap, type Ranked } from "./align";
 import {
+  cellKey,
   citationStats,
+  formatPct,
   formatPp,
   EvalDataError,
   loadAnswers,
   loadCitation,
   loadEvidence,
   loadHeldout,
+  loadHeldoutVersion,
   loadReviews,
   loadTestset,
 } from "./evalData";
+import { niceScale, niceStep, percentTick } from "./scale";
+import { intervalScale, tradeoffScales } from "../pages/EvaluationCharts";
 
 // 候選池名次（各分支前 20）：a、b 兩邊都有；c 只在 BM25；d 只在向量；e 兩邊都在前 20、但都不在前 3；
 // f 只在 BM25 前 3，向量排第 8（仍在前 20）——這正是不能標成「僅 BM25」的情況（審查 S1）。
@@ -19,7 +24,7 @@ const POOL: Record<string, [number | null, number | null]> = {
 };
 const r = (chunk_id: string, rank: number): Ranked => ({
   rank, score: 1 / rank, chunk_id, doc: "s1", page_label: "1-1", pdf_page: 5,
-  bm25_rank: POOL[chunk_id]![0], vector_rank: POOL[chunk_id]![1],
+  bm25_rank: POOL[chunk_id]![0], vector_rank: POOL[chunk_id]![1], bm25_matched: POOL[chunk_id]![0] !== null,
 });
 
 describe("align", () => {
@@ -63,21 +68,25 @@ describe("align", () => {
 describe("eval data matches the documented results", () => {
   it("heldout 243 and 248 questions", () => {
     const h = loadHeldout();
-    const pct = (x: number) => Math.round(x * 1000) / 10;
-    expect(Object.fromEntries(Object.entries(h.original.methods).map(([m, s]) => [m, [s.n, pct(s.accuracy)]]))).toEqual({
-      bm25: [243, 81.9],
-      vector: [243, 84],
-      hybrid: [243, 87.2],
-    });
+    // 用畫面實際使用的 formatPct，不另寫一份捨入（審查次要項 7）
+    const shown = (run: typeof h.original) =>
+      Object.fromEntries(Object.entries(run.methods).map(([m, s]) => [m, [s.n, formatPct(s.accuracy)]]));
+    expect(shown(h.original)).toEqual({ bm25: [243, "81.9%"], vector: [243, "84.0%"], hybrid: [243, "87.2%"] });
     // README 與儀表板以兩位小數顯示成對差和信賴區間。
     const diff = h.original.paired.hybrid!;
     expect([diff.accuracy_diff, ...diff.accuracy_diff_ci95]).toEqual([0.0535, 0.0165, 0.0905]);
     expect(formatPp(diff.accuracy_diff)).toBe("+5.35");
-    expect(Object.fromEntries(Object.entries(h.reparsed.methods).map(([m, s]) => [m, [s.n, pct(s.accuracy)]]))).toEqual({
-      bm25: [248, 82.3],
-      vector: [248, 83.5],
-      hybrid: [248, 87.9],
-    });
+    expect(shown(h.reparsed)).toEqual({ bm25: [248, "82.3%"], vector: [248, "83.5%"], hybrid: [248, "87.9%"] });
+  });
+
+  it("describes the 248-question version from the summary file, not from hard-coded text (審查次要項 2)", () => {
+    const v = loadHeldoutVersion("248");
+    expect(v.description).toBe("225 題沿用、18 題修正切題、5 題新增切出。後兩者共 23 題補跑。");
+    expect(v.version).toBe("54cb88d（23 題補跑）");
+    expect([v.setup.k, v.setup.temperature, v.setup.web]).toEqual([5, 0, "none"]);
+    const raw = structuredClone(loadHeldout()) as unknown as { reparsed: { composition: { added: number } } };
+    raw.reparsed.composition.added = 6; // 加總不等於 248 題
+    expect(() => loadHeldout(raw)).toThrow(/composition/);
   });
 
   it("model citation check catches 67% of swapped citations, lexical check 54%", () => {
@@ -88,21 +97,52 @@ describe("eval data matches the documented results", () => {
     expect(Math.round(swapped.lexicalFlagged * 100)).toBe(54);
   });
 
-  it("loads the other committed evaluation files", () => {
+  it("other committed files match the documented results, not just their sizes (審查次要項 7)", () => {
+    // docs/retrieval-experiments.md「新測試集 v1」：26 題可回答題的證據完整題數
     const t = loadTestset();
-    expect(t.cells).toHaveLength(20);
-    expect(t.case_counts.total).toBe(30);
+    const complete = Object.fromEntries(t.cells.map((c) => [cellKey(c), `${c.k5.evidence_complete}/${c.k5.of}`]));
+    expect(t.baseline).toBe("c400-s300/bge-m3/hybrid");
+    expect([complete["c400-s300/bge-m3/hybrid"], complete["c400-s300/bm25"], complete["c400-s300/bge-m3/vector"]])
+      .toEqual(["21/26", "18/26", "18/26"]);
+    expect(t.case_counts).toMatchObject({ total: 30, answerable: 26, unanswerable: 4 });
     expect(loadEvidence().labels.status).toBe("ai-provisional");
-    const a = loadAnswers();
-    expect(a.groups.map((g) => g.counts.n)).toEqual([26, 4, 4]);
+    // docs/evaluation.md「回答層測試」：可答題誤拒 2／26、無答案題 3／4 與 2／4 依據不足、長情境 5／5
+    const a = Object.fromEntries(loadAnswers().groups.map((g) => [g.key, [g.counts.n, g.counts.insufficient]]));
+    expect(a).toEqual({ textbook_answerable: [26, 2], textbook_unanswerable: [4, 3], production_unanswerable: [4, 2] });
+    expect(loadAnswers().long_scenario_choice).toMatchObject({ correct: 5, of: 5 });
     expect(loadReviews().map((r) => r.counts.length)).toEqual([2, 1, 1]);
+  });
+
+  it("chart axes cover the data instead of fixed ranges (審查次要項 2)", () => {
+    expect([niceStep(0.06, 4), niceStep(450, 4), niceStep(0.14, 4)]).toEqual([0.02, 200, 0.05]);
+    expect(niceScale(0.819, 0.879, 4)).toEqual({ min: 0.8, max: 0.88, ticks: [0.8, 0.82, 0.84, 0.86, 0.88] });
+    expect(percentTick(0.875)).toBe("87.5");
+    // 現有資料剛好落在舊的固定範圍內，所以另外用超出範圍的資料檢查軸會跟著資料變
+    const base = loadHeldoutVersion("248");
+    const shifted = {
+      ...base,
+      results: base.results.map((r) => ({ ...r, accuracy: r.accuracy + 0.08, retrieval_ms_p50: r.retrieval_ms_p50 * 4 })),
+      paired: base.paired.map((p) => ({ ...p, accuracy_diff_ci95: [p.accuracy_diff_ci95[0] - 0.1, p.accuracy_diff_ci95[1] + 0.1] as [number, number] })),
+    };
+    for (const data of [loadHeldoutVersion("243"), base, shifted]) {
+      const s = intervalScale(data);
+      expect(s.ticks).toContain(0);
+      for (const row of data.paired) for (const x of row.accuracy_diff_ci95) expect(x >= s.min && x <= s.max).toBe(true);
+      const { xs, ys } = tradeoffScales(data);
+      expect(xs.min).toBe(0);
+      for (const row of data.results) {
+        expect(row.retrieval_ms_p50).toBeLessThanOrEqual(xs.max);
+        expect(row.accuracy >= ys.min && row.accuracy <= ys.max).toBe(true);
+      }
+    }
   });
 
   it("fails loudly on missing fields instead of showing zeros", () => {
     expect(() => loadTestset({ cells: [] })).toThrow(EvalDataError);
     expect(() => loadCitation({ rows: [{ case: "x", variant: "other", verdict: "supported" }] })).toThrow(/rows\.x/);
-    expect(() => loadHeldout({ setup: {}, original: { methods: { bm25: { n: 1 } } }, reparsed: { methods: {} } })).toThrow(
+    expect(() => loadHeldout({ setup: { k: 5, temperature: 0, web: "none" }, original: { methods: { bm25: { n: 1 } } }, reparsed: { methods: {} } })).toThrow(
       /original\.methods\.bm25/,
     );
+    expect(() => loadHeldout({ setup: {}, original: { methods: {} }, reparsed: { methods: {} } })).toThrow(/setup\.k/);
   });
 });

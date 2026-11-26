@@ -1,4 +1,7 @@
-"""替身 LLM 的合成測試：格式、三種模式，以及接上真正的回答流程（rag.answer）時的行為。"""
+"""替身 LLM 的合成測試：格式、三種模式，以及接上真正的回答流程（rag.answer）時的行為。
+
+這裡驗證的是開發工具本身（替身是否照腳本回覆），不能當成產品行為的證據；產品行為見 test_api／test_rag。
+"""
 
 import json
 import threading

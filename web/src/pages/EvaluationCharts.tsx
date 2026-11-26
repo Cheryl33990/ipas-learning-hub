@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { formatPct, formatPp, type HeldoutVersion as Evaluation } from "../lib/evalData";
+import { niceScale, percentTick, position } from "../lib/scale";
 
 const outcomes = [
   ["correct", "答對"], ["wrong", "答錯"], ["insufficient", "依據不足"],
@@ -31,10 +32,16 @@ export function Accuracy({ data, action, children }: { data: Evaluation; action?
   </Section>;
 }
 
-const intervalX = (value: number) => ((value + .04) / .14) * 100;
-const ticks = [-.04, 0, .05, .10];
+/** 成對差的軸：一定含 0，兩端涵蓋所有信賴區間。 */
+export function intervalScale(data: Evaluation) {
+  const limits = data.paired.flatMap((row) => row.accuracy_diff_ci95);
+  return niceScale(Math.min(0, ...limits), Math.max(0, ...limits), 4);
+}
 
 export function Intervals({ data }: { data: Evaluation }) {
+  const scale = intervalScale(data);
+  const ticks = scale.ticks;
+  const intervalX = (value: number) => position(scale, value) * 100;
   return <Section title="與 BM25 的成對比較" note="答對率差 · 95% 成對 bootstrap 信賴區間">
     <div className="interval-chart chart">
       {data.paired.map(row => {
@@ -53,7 +60,7 @@ export function Intervals({ data }: { data: Evaluation }) {
         </div>;
       })}
       <div className="interval-axis" aria-hidden="true">
-        {ticks.map(tick => <span key={tick} style={{ left: intervalX(tick) + "%" }}>{tick === 0 ? "0" : Math.round(tick * 100)}</span>)}
+        {ticks.map(tick => <span key={tick} style={{ left: intervalX(tick) + "%" }}>{percentTick(tick)}</span>)}
       </div>
     </div>
     <p className="muted interval-note">區間含 0 時，差異方向尚不確定。</p>
@@ -96,7 +103,7 @@ export function Latency({ data }: { data: Evaluation }) {
     <div className="latency-grid">
       {(["retrieval", "llm"] as const).map(stage => {
         const isRetrieval = stage === "retrieval";
-        const limit = isRetrieval ? 450 : 12000;
+        const limit = niceScale(0, Math.max(...data.results.map(row => isRetrieval ? row.retrieval_ms_p95 : row.llm_ms_p95)), 4).max;
         const value = (ms: number) => isRetrieval ? Math.round(ms) : (ms / 1000).toFixed(1);
         const unit = isRetrieval ? "ms" : "s";
         return <div key={stage} className="latency-stage">
@@ -132,16 +139,25 @@ export function PairedCounts({ data }: { data: Evaluation }) {
   </Section>;
 }
 
+/** 取捨圖的兩軸：X 是檢索 p50（從 0 起），Y 是答對率（只涵蓋資料範圍，並在說明寫出起點）。 */
+export function tradeoffScales(data: Evaluation) {
+  return {
+    xs: niceScale(0, Math.max(...data.results.map(row => row.retrieval_ms_p50)), 4),
+    ys: niceScale(Math.min(...data.results.map(row => row.accuracy)), Math.max(...data.results.map(row => row.accuracy)), 4),
+  };
+}
+
 export function Tradeoff({ data }: { data: Evaluation }) {
-  const x = (ms: number) => 44 + ms / 320 * 291;
-  const y = (accuracy: number) => 147 - (accuracy - .8) / .1 * 123;
-  return <Section title="選項答對率與檢索延遲" note="Y 軸從 80% 起 · X 軸為 p50（ms），僅計檢索">
+  const { xs, ys } = tradeoffScales(data);
+  const x = (ms: number) => 44 + position(xs, ms) * 291;
+  const y = (accuracy: number) => 147 - position(ys, accuracy) * 123;
+  return <Section title="選項答對率與檢索延遲" note={`Y 軸從 ${percentTick(ys.min)}% 起 · X 軸為 p50（ms），僅計檢索`}>
     <svg className="tradeoff" viewBox="0 0 355 182" aria-hidden="true">
-      {[.8,.825,.85,.875,.9].map(tick => <g key={tick}>
+      {ys.ticks.map(tick => <g key={tick}>
         <line className="grid-line" x1="44" x2="335" y1={y(tick)} y2={y(tick)} />
-        <text x="37" y={y(tick) + 4} textAnchor="end">{tick * 100}%</text>
+        <text x="37" y={y(tick) + 4} textAnchor="end">{percentTick(tick)}%</text>
       </g>)}
-      {[0,80,160,240,320].map(tick => <g key={tick}>
+      {xs.ticks.map(tick => <g key={tick}>
         <line className="grid-line" x1={x(tick)} x2={x(tick)} y1="147" y2="151" />
         <text x={x(tick)} y="165" textAnchor="middle">{tick}</text>
       </g>)}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/TextLayer.css";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
@@ -37,6 +37,7 @@ export function PdfPane({ url, page, match, onTextItems, onUnavailable }: Props)
     return () => observer.disconnect();
   }, []);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- 既有寫法：來源改變時重設本地狀態；改成 key 重掛載另案評估
   useEffect(() => setError(null), [url, page]);
 
   const handleError = (error: Error) => {
@@ -44,7 +45,7 @@ export function PdfPane({ url, page, match, onTextItems, onUnavailable }: Props)
     onUnavailable();
   };
 
-  const spans = match && match.kind !== "none" ? match.spans : [];
+  const spans = useMemo(() => (match && match.kind !== "none" ? match.spans : []), [match]);
   const kind = match?.kind ?? "none";
   const render = useCallback(
     ({ str, itemIndex }: { str: string; itemIndex: number }) => {

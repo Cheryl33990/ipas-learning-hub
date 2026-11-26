@@ -17,12 +17,12 @@ const drafting = run([
   { event: "draft", data: { delta: DRAFT } },
 ]);
 
-function finalEvent(segments: Segment[], status: "supported" | "insufficient" = "supported"): ChatEvent {
+function finalEvent(segments: Segment[], status: "supported" | "insufficient" = "supported", extra: object = {}): ChatEvent {
   return {
     event: "final",
     data: {
       text: "完整文字", status, basis: "textbook_only", web_error: null,
-      generation: { segments, sources: [{ id: "s1:1-1:0", marker: "教材1", source_type: "textbook", label: "教材 1-1" }] },
+      generation: { segments, sources: [{ id: "s1:1-1:0", marker: "教材1", source_type: "textbook", label: "教材 1-1" }], ...extra },
     },
   };
 }
@@ -66,6 +66,15 @@ describe("chat turn rendering", () => {
     expect(stopped).not.toMatch(/class="status /);
   });
 
+  it("shows the basis in words and how many repairs the answer needed (審查次要項 5)", () => {
+    const out = html(run([finalEvent([sentence("修正後的回答。")], "supported", { repair_attempts: 1 })]));
+    expect(out).toContain("有依據（只用教材）");
+    expect(out).not.toContain("textbook_only");
+    expect(out).toContain("引用檢查後重新生成 1 次才通過");
+    const plain = html(run([finalEvent([sentence("一次通過。")], "supported", { repair_attempts: 0 })]));
+    expect(plain).not.toContain("重新生成");
+  });
+
   it("marks each problem sentence with ⚠ and the same wording as /v1 (審查 I4)", () => {
     const check = (extra: object) => ({ missing_terms: [], question_terms: [], overlap: null, flagged: false, reasons: [], ...extra });
     const out = html(run([finalEvent([
@@ -88,11 +97,12 @@ describe("chat turn rendering", () => {
 
 // ---- 檢索除錯頁 ----
 
-const hit = (chunk_id: string, rank: number, bm25_rank: number | null, vector_rank: number | null): Ranked =>
-  ({ rank, score: 1 / (60 + rank), chunk_id, doc: "s1", page_label: "1-1", pdf_page: 1, bm25_rank, vector_rank });
+const hit = (chunk_id: string, rank: number, bm25_rank: number | null, vector_rank: number | null, bm25_matched = bm25_rank !== null): Ranked =>
+  ({ rank, score: 1 / (60 + rank), chunk_id, doc: "s1", page_label: "1-1", pdf_page: 1, bm25_rank, vector_rank, bm25_matched });
 const RESULT = {
   bm25: [hit("a", 1, 1, null), hit("b", 2, 2, 8), hit("c", 3, 3, 4)],
-  vector: [hit("d", 1, null, 1), hit("e", 2, 12, 2), hit("c", 3, 3, 4)],
+  // d：BM25 分數為 0；f：BM25 有分數但名次在前 20 之外
+  vector: [hit("d", 1, null, 1), hit("e", 2, 12, 2), hit("c", 3, 3, 4), hit("f", 4, null, 5, true)],
   fused: [hit("c", 1, 3, 4), hit("b", 2, 2, 8), hit("e", 3, 12, 2)],
 };
 const ids = (out: string) => [...out.matchAll(/ranked-select"[^>]*>([^<]+)</g)].map((m) => m[1]);
@@ -115,6 +125,11 @@ describe("retrieval debug columns", () => {
     expect(rowOf(bm25, "b")).toContain("向量 #8"); // 不在向量前 3，但在前 20：計入 RRF，不是單一分支
     expect(rowOf(bm25, "b")).not.toContain("僅");
     expect(rowOf(column("fused"), "e")).toContain("BM25 #12");
+    // 次要項 3：不在 BM25 候選池的兩種情況要分開寫
+    const vector = column("vector");
+    expect(rowOf(vector, "d")).toContain("BM25 未命中（0 分）");
+    expect(rowOf(vector, "f")).toContain("BM25 前 20 名外");
+    expect(rowOf(vector, "f")).not.toContain("未命中");
   });
 
   it("shows the full index id and embedding revision of the data that was searched (審查 I2)", () => {

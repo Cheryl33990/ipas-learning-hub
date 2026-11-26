@@ -14,7 +14,7 @@ function Methodology({ data }: { data: HeldoutVersion }) {
       <div className="fact"><dt>版控彙總</dt><dd><code>examples/ipas/eval/heldout-summary-2026-11-18.json</code></dd></div>
       <div className="fact"><dt>原始資料</dt><dd><code>{data.source}</code></dd></div>
       <div className="fact"><dt>原始資料 SHA-256</dt><dd><code>{data.sha}</code></dd></div>
-      <div className="fact"><dt>模型與設定</dt><dd>{data.setup.llm.model} · k=5 · temperature 0 · 外搜關閉</dd></div>
+      <div className="fact"><dt>模型與設定</dt><dd>{data.setup.llm.model} · k={data.setup.k} · temperature {data.setup.temperature} · {data.setup.web === "none" ? "外搜關閉" : `外搜 ${data.setup.web}`}</dd></div>
       <div className="fact"><dt>索引 ID</dt><dd><code>{data.setup.index_id}</code></dd></div>
       <div className="fact"><dt>Prompt SHA-256</dt><dd><code>{data.setup.prompt_sha256}</code></dd></div>
       <div className="fact"><dt>程式版本</dt><dd><code>{data.version}</code></dd></div>

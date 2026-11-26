@@ -49,12 +49,20 @@ Docker Desktop **不等於 Docker Compose 的開源授權**。它適用 Docker S
 | pdf.js 附帶的 CMap（`pdfjs-dist/cmaps`） | 中文 PDF 字碼對照；建置時複製到 `dist/pdfjs/cmaps/`，連同其 LICENSE | Adobe 的 BSD-3 類條款（見該目錄的 LICENSE） |
 | openapi-fetch 0.17.0 | 型別化 API client（打包進網頁） | MIT |
 | Vite 8.3.8、@vitejs/plugin-react 6.3.0、Vitest 5.1.1、TypeScript 5.9.3、openapi-typescript 7.13.0、@types/* | 開發、建置、型別產生與測試，不進入網頁 | MIT；TypeScript 為 Apache-2.0 |
+| ESLint 10.14.0、@eslint/js 10.0.1、typescript-eslint 8.72.2、eslint-plugin-react-hooks 7.1.1、globals 17.14.0 | 前端 lint，不進入網頁 | MIT |
+| @playwright/test 1.65.0（含 playwright-core） | 端對端測試，不進入網頁；測試時另行下載 Playwright 的 Chromium，不進版控也不散布 | Apache-2.0 |
 
 不在 MIT／BSD／Apache 類別、經使用者 2026-11-25 同意接受的依賴（都只在開發與建置時用到，不會進入建置後的網頁）：
 
 - **lightningcss 1.33.0**（Vite 8 的必要依賴，處理 CSS）：MPL-2.0。屬檔案層級的 copyleft，修改並散布 lightningcss 本身的檔案時才有義務；本專案沒有修改它，也不散布它。
 - **argparse 2.0.1**（openapi-typescript → js-yaml）：Python-2.0（PSF 類寬鬆授權）。
 - **type-fest 4.41.0**：MIT OR CC0-1.0，選用 MIT。
+
+2026-11-26 加入前端 lint 時新增、經使用者 2026-11-26 同意接受的授權（都只在 lint 時用到，不會進入建置後的網頁）：
+
+- **minimatch 10.2.6／11.0.9、@isaacs/nonrecursive-glob-match 1.1.0**（ESLint、typescript-eslint 的檔案比對）：BlueOak-1.0.0，屬寬鬆授權（允許使用、修改與散布，需保留授權文字）。
+- **caniuse-lite 1.0.30001828**（eslint-plugin-react-hooks → @babel/core → browserslist）：CC-BY-4.0，是瀏覽器支援資料；散布時需標示出處，本專案不散布它。
+- 另外，`npm audit` 回報 typescript-eslint 8.72.2 與 ESLint 10.14.0 所帶的 minimatch 有中度風險（GHSA-g3hv-75wg-m249，glob 樣式造成的阻斷服務），只在 lint 解析本專案自己的設定時觸發。修正版 typescript-eslint 8.74.0 在 2026-11-23 才發布，先沿用較舊版本，之後再升級。
 
 pdf.js 另附的 `standard_fonts`（含 SIL OFL 字型）與 `wasm` 解碼器（各有授權）**沒有**提供給網頁，所以依賴未嵌入標準字型或含 JBIG2／JPEG 2000 圖片的 PDF，顯示可能不完整。
 

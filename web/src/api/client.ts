@@ -55,6 +55,7 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): Loadable<T>
   const [value, setValue] = useState<Loadable<T>>({ state: "loading" });
   useEffect(() => {
     let alive = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 既有寫法：來源改變時重設本地狀態；改成 key 重掛載另案評估
     setValue({ state: "loading" });
     load().then(
       (data) => alive && setValue({ state: "ready", data }),
@@ -68,6 +69,8 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): Loadable<T>
     return () => {
       alive = false;
     };
-  }, deps); // 呼叫端明列依賴；load 每次 render 都是新函式，不放進依賴
+    // 呼叫端明列依賴；load 每次 render 都是新函式，不放進依賴
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
   return value;
 }
