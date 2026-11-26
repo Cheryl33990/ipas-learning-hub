@@ -78,6 +78,7 @@ export function PagePanes({
   const parsedHeading = useRef<HTMLHeadingElement>(null);
   const selectedText = useRef<HTMLElement | null>(null);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 既有寫法：來源改變時重設本地狀態；改成 key 重掛載另案評估
     setItems(null);
     setPdfUnavailable(false);
   }, [page.doc, page.pdf_page, page.index_id]);

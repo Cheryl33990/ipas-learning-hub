@@ -7,6 +7,7 @@ import { ChunkJump, ErrorBox } from "./parts";
 
 function PageNav({ page, info, go }: { page: number; info?: DocumentInfo; go: (page: number) => void }) {
   const [value, setValue] = useState(String(page));
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- 既有寫法：來源改變時重設本地狀態；改成 key 重掛載另案評估
   useEffect(() => setValue(String(page)), [page]);
   const last = info?.last_pdf_page ?? undefined;
   return (

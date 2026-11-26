@@ -118,6 +118,20 @@ export const SUPPORT_WARNINGS = {
   unverified: "此句未完成核對",
 } as const;
 
+/** 與後端 rag.BASIS_LABELS 相同的依據說法；畫面不直接顯示 textbook_only 這類內部值。 */
+export const BASIS_LABELS: Record<string, string> = {
+  textbook_only: "只用教材",
+  external_only: "只用外部資料（教材未涵蓋）",
+  mixed: "教材＋外部資料",
+  none: "無依據",
+};
+
+/** 與 rag.render_text 相同：來源是一般文件（標籤以「文件 」開頭）時把「教材」改稱「文件」；未知值原樣顯示。 */
+export function basisLabel(basis: string, sources: Pick<Source, "label">[]): string {
+  const label = BASIS_LABELS[basis] ?? basis;
+  return sources.some((s) => s.label.startsWith("文件 ")) ? label.replaceAll("教材", "文件") : label;
+}
+
 /**
  * 一句回答要附的 ⚠ 說明（不含 ⚠ 符號），順序與 rag.render_text 相同：
  * 模型核對（部分支持、未直接支持、未完成核對分開寫）→ 字詞核對的原因 → 程式層的來源警告。

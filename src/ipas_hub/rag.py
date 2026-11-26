@@ -564,6 +564,13 @@ SUPPORT_WARNINGS = {
     "partial": "引用片段只支持此句的一部分",
     "unverified": "此句未完成核對",
 }
+# 回答依據的說法；聊天頁（web/src/lib/chat.ts）用同一組文字
+BASIS_LABELS = {
+    "textbook_only": "只用教材",
+    "external_only": "只用外部資料（教材未涵蓋）",
+    "mixed": "教材＋外部資料",
+    "none": "無依據",
+}
 
 VERIFY_LABELS = (("unsupported", "未直接支持"), ("partial", "部分支持"), ("unverified", "未核對"))
 
@@ -582,12 +589,7 @@ def render_text(result: dict, link_for=None, markdown: bool = False) -> str:
     markdown 為真時依據清單寫成 Markdown 連結，且每句、每個 ⚠ 各自成段（聊天介面會把單一換行併成同一段），
     供會渲染 Markdown 的聊天介面使用。
     """
-    basis = {
-        "textbook_only": "只用教材",
-        "external_only": "只用外部資料（教材未涵蓋）",
-        "mixed": "教材＋外部資料",
-        "none": "無依據",
-    }[result["basis"]]
+    basis = BASIS_LABELS[result["basis"]]
     if any(s["label"].startswith("文件 ") for s in result["sources"]):
         basis = basis.replace("教材", "文件")
     body = []

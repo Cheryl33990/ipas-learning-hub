@@ -268,6 +268,44 @@ related: [../progress.md, ../decisions/ADR-001-fastapi-and-vite-react.md, ../../
   - 次要項 1～7。
   - 手機寬度、深色模式，以及 pg store 都未實測。
 
+## 8．修正紀錄（2026-11-26，lint／Playwright 與次要項 1～7）
+
+PR #47（I2～I4）由使用者指示提交並合併後，使用者指示處理「前端 lint 與 Playwright」以及次要項 1～7。修正在分支 `chore/web-lint-e2e-minor`，基於 `f678f62`。修正者與審查者仍是同一個 AI 工具，這裡的自查不能取代獨立審查。
+
+**前端 lint**
+- 新增 ESLint（JS 建議規則、typescript-eslint 建議規則、react-hooks 規則），`npm run lint` 進 CI 的 `web` job。
+- 直接修正：未使用的 catch 變數；`PdfPane` 的 `spans` 每次 render 都是新陣列，造成 `useCallback` 失效，改用 `useMemo`。
+- 標為例外（逐行註解並寫明理由）：7 處在 effect 中「來源改變時重設本地狀態」、1 處在 render 中讀取捲動位置的 ref、1 處 `useLoad` 由呼叫端列依賴。改寫成 key 重掛載會改變行為，另案評估。
+
+**Playwright 端對端測試**
+- `web/e2e/fixture_server.py`：走正式的 `cli.chat_stream` → `rag.answer` → `llm.chat_json_stream` → FastAPI，只把模型換成照 `ipas_hub.demo` 情境腳本回覆的替身；另載入有隨機向量的合成索引給檢索頁。只綁 127.0.0.1，不讀 `data/`，執行紀錄寫到暫存資料夾。
+- `playwright.config.ts` 在 8120／5190 啟動合成 serve 與 Vite，不重用日常開發的 8100／5173。CI 新增 `e2e` job。
+- 聊天 7 項：有依據、修正一次、捏造引用、誤引句、超出範圍、上游中途斷線、停止顯示。整個串流期間以 MutationObserver 監看，草稿與狀態同時出現的次數必須是 0。
+- 檢索頁 2 項：三欄順序等於同一請求的 API 回應、資料版本可見、候選池標籤與 API 名次一致；沒有向量的知識庫只比較 BM25。
+
+**次要項**
+1. `docs/evaluation.md` 與 `docs/interview.md` 的成對差與信賴區間改成兩位小數，與 README、儀表板一致（例如 +5.35，+1.65 ~ +9.05）。
+2. 版本說明與設定改由資料提供：
+   - 彙總 JSON 新增 `reparsed.composition`（225／18／5 與補跑程式版本），由 `combined.json` 的 `before_after` 與 `run/meta.json` 計算，並先比對來源檔的 SHA-256；另新增 `setup.k`、`temperature`、`web`。`copied.added` 記錄新增的欄位與來源。
+   - 儀表板讀取這些欄位；三數加總不等於題數時明確報錯。
+   - 成對差、延遲、取捨圖的刻度改由資料計算（`lib/scale.ts`）。
+3. 搜尋 API 每列新增 `bm25_matched`。BM25 不在候選池時，畫面分開寫「BM25 未命中（0 分）」與「BM25 前 20 名外」。pytest 確認測資同時含兩種情況。
+4. 上游串流在送出結束訊號（`finish_reason` 或 `[DONE]`）前就斷線時，`llm.chat_json_stream` 回報「LLM 串流在完成前中斷」，不再誤報成「不是有效 JSON」。
+5. 聊天頁的依據改用與 `/v1` 相同的中文說法（`rag.BASIS_LABELS`，例如「有依據（只用教材）」），並在回答區顯示「引用檢查後重新生成 N 次才通過」。pytest 鎖住前後端措辭一致。
+6. 方法色（BM25／向量／混合）與狀態色（有依據、依據不足）移到全站共用的 token。檢索除錯頁三欄上緣與「僅 X」標籤使用方法色；「依據不足」在聊天頁與儀表板改成同一色；「有依據」加上狀態色。淺色與深色都截圖確認。
+7. heldout 測試改用畫面實際使用的 `formatPct`；「其他評估檔」的測試改成核對文件記載的內容（26 題測試集的 21／18／18、回答層 2／26、3／4、2／4、5／5）；`test_devllm.py` 註明是工具測試。align 的候選池語意已在第 6 節（S1）修正。
+
+**驗證結果**
+- 破壞測試：以下 11 種變體都至少讓一套測試失敗。
+  - 草稿在 final 後仍顯示、聊天頁顯示內部依據值、不顯示修正次數、未命中與池外不分：Vitest 與 Playwright 都抓到。
+  - 串流中斷又被當成無效 JSON：pytest 與 Playwright 都抓到。
+  - `bm25_matched` 一律為真：pytest 抓到；Playwright 只比對畫面與 API 是否一致，所以沒抓到，這是預期的分工。
+  - 後端改了依據措辭、版本說明寫死：pytest 或 Vitest 抓到。
+  - 取捨圖 Y 軸與成對差的軸改回固定範圍：第一次**沒抓到**，因為目前的資料剛好落在舊的固定範圍內。補上超出範圍的資料後，兩者都抓到。
+- 完整檢查：ruff check／format（含 `web/e2e`）、OpenAPI 檢查、pytest **235 passed、8 skipped**、demo、typecheck（含 e2e）、lint、Vitest **43 passed**、build、Playwright **9 passed**。
+- 依賴與授權：新增 134 個開發用套件（不進入網頁）。BlueOak-1.0.0（minimatch 等 4 個）與 CC-BY-4.0（caniuse-lite）不在專案原本接受的授權類別內，使用者 2026-11-26 同意接受，記於 THIRD_PARTY_NOTICES。`npm audit` 有 1 項中度風險，只影響 lint 工具。
+- 仍未處理：手機寬度、pg store 的實測；深色模式只截圖確認顏色，沒有系統性檢查對比度。
+
 ## 附錄 A：評估數字重算腳本
 
 從 repo 根目錄執行 `uv run --no-sync python recompute_eval.py`，需要本機的 `data/evaluation/`。實際輸出：`FAILS: 0`。

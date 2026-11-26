@@ -18,6 +18,7 @@ export function SearchPage({ kb, q, k }: { kb: string; q?: string; k: number }) 
   const [selected, setSelected] = useState<string>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 既有寫法：來源改變時重設本地狀態；改成 key 重掛載另案評估
     setQuery(q ?? "");
     setK(String(k));
     setSelected(undefined);

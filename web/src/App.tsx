@@ -76,6 +76,7 @@ export function App() {
   const searchKb = "kb" in route ? route.kb : kbs.state === "ready" ? (kbs.data.knowledge_bases[0]?.kb ?? "ipas") : "ipas";
   const previous = useRef(route.name);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 既有寫法：來源改變時重設本地狀態；改成 key 重掛載另案評估
     if (!activeCitation && evidenceOrigin && route.name !== "chat") setEvidenceOrigin(undefined);
     if (previous.current !== route.name) {
       previous.current = route.name;
@@ -96,6 +97,7 @@ export function App() {
     ? kbs.data.knowledge_bases.find(kb => kb.kb === route.kb) : undefined;
 
   return <WorkspaceShell route={route} searchKb={searchKb} evidenceFromChat={!!activeCitation}>
+    {/* eslint-disable-next-line react-hooks/refs -- 既有寫法：回到總覽時讀一次捲動位置，不需要觸發重繪 */}
     {route.name === "overview" && <Overview query={query} onQuery={setQuery} position={listPosition.current}
       remember={position => { listPosition.current = position; }} onRestore={() => { listPosition.current = undefined; }} />}
     {route.name === "document" && <DocumentDetail key={formatRoute(route)} {...route} summary={summary} restoreFocus={route.selectedPage !== undefined} />}

@@ -266,6 +266,7 @@ class KnowledgeBase:
         排名與 search() 的 bm25／vector／hybrid 相同；索引或查詢沒有向量時 vector 與 fused 為 None。
         pool 是 RRF 實際納入融合的候選：{"bm25": {序號: 名次}, "vector": {序號: 名次} 或 None}，
         各取前 RRF_POOL 名，與 _fuse 使用同一份排名；不在其中的片段對 RRF 沒有貢獻。
+        bm25_matched 是 BM25 分數 > 0 的所有序號，用來區分「名次在候選池之後」與「BM25 根本沒有命中」。
         """
         self._check_query(query, k)
         keyword, lexical = self._keyword_ranking(query)
@@ -274,6 +275,7 @@ class KnowledgeBase:
             "vector": None,
             "fused": None,
             "pool": {"bm25": {i: rank for rank, i in enumerate(keyword[:RRF_POOL], 1)}, "vector": None},
+            "bm25_matched": set(keyword),
         }
         if (self.vectors is not None or self.vector_search is not None) and self.encoder is not None:
             vector_rank = self._vector_ranking(query, with_scores=True)

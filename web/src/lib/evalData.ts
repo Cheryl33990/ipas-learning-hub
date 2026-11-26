@@ -54,9 +54,13 @@ export interface Heldout {
   name: string;
   date: string;
   description: string;
-  setup: { index_id: string; prompt_sha256: string; code_version: string; llm: { model: string } };
+  setup: {
+    index_id: string; prompt_sha256: string; code_version: string; llm: { model: string };
+    k: number; temperature: number; web: string;
+  };
   original: HeldoutRun;
-  reparsed: HeldoutRun;
+  /** composition：248 題中沿用、修正切題、新增切出的題數，以及補跑時的程式版本（由原始資料計算後寫入彙總） */
+  reparsed: HeldoutRun & { composition: { reused: number; rematched: number; added: number; rerun_code_version: string } };
 }
 
 function checkRun(run: unknown, file: string, label: string): HeldoutRun {
@@ -77,8 +81,16 @@ export function loadHeldout(raw: unknown = heldoutRaw): Heldout {
   const file = "heldout-summary-2026-11-18.json";
   const h = raw as Heldout;
   need(h && h.setup, file, "setup");
+  for (const key of ["k", "temperature"] as const) need(isNum(h.setup[key]), file, `setup.${key}`);
+  need(typeof h.setup.web === "string", file, "setup.web");
   checkRun(h.original, file, "original");
   checkRun(h.reparsed, file, "reparsed");
+  const c = h.reparsed.composition;
+  need(c && isNum(c.reused) && isNum(c.rematched) && isNum(c.added), file, "reparsed.composition");
+  need(typeof c.rerun_code_version === "string" && c.rerun_code_version.length >= 7, file, "reparsed.composition.rerun_code_version");
+  for (const [m, s] of Object.entries(h.reparsed.methods)) {
+    need(c.reused + c.rematched + c.added === s.n, file, `reparsed.composition（加總應等於 methods.${m}.n）`);
+  }
   return h;
 }
 
@@ -94,6 +106,8 @@ export function loadHeldoutVersion(dataset: EvaluationDataset) {
     : "data/evaluation/heldout-2026-11-18/summary.json";
   const file = "heldout-summary-2026-11-18.json";
   need(run.baseline === "bm25", file, "baseline");
+  const composition = heldout.reparsed.composition;
+  const rerun = composition.rematched + composition.added;
   const results = methodKeys.map(key => {
     const method = run.methods[key];
     need(method, file, `methods.${key}`);
@@ -107,10 +121,10 @@ export function loadHeldoutVersion(dataset: EvaluationDataset) {
   return {
     dataset, date: heldout.date, setup: heldout.setup, results, paired,
     source, sha: heldoutRaw.copied.sources[source],
-    version: revised ? "54cb88d（23 題補跑）" : heldout.setup.code_version,
+    version: revised ? `${composition.rerun_code_version.slice(0, 7)}（${rerun} 題補跑）` : heldout.setup.code_version,
     baseline: results[0]!, hybrid: results[2]!, hybridComparison: paired[1]!,
     description: revised
-      ? "225 題沿用、18 題修正切題、5 題新增切出。後兩者共 23 題補跑。"
+      ? `${composition.reused} 題沿用、${composition.rematched} 題修正切題、${composition.added} 題新增切出。後兩者共 ${rerun} 題補跑。`
       : "原始保留題結果，含 3 題管線試跑。",
   };
 }

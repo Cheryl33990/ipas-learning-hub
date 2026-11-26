@@ -1074,6 +1074,11 @@
             ],
             "title": "Vector Rank",
             "description": "在向量分支的名次；只計 RRF 納入融合的前 rrf_pool 名，不在其中或沒有向量時為 null"
+          },
+          "bm25_matched": {
+            "type": "boolean",
+            "title": "Bm25 Matched",
+            "description": "BM25 分數是否大於 0；bm25_rank 為 null 時用來區分「名次在候選池之後」與「BM25 沒有命中」"
           }
         },
         "type": "object",
@@ -1085,7 +1090,8 @@
           "page_label",
           "pdf_page",
           "bm25_rank",
-          "vector_rank"
+          "vector_rank",
+          "bm25_matched"
         ],
         "title": "SearchHit"
       },

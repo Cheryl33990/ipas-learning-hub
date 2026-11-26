@@ -17,6 +17,12 @@
   --warn: #9a3412;
   --error-bg: #fdecec;
   --notice-bg: #eef4fb;
+  /* 全站共用的語意色：檢索方法（BM25／向量／混合）與回答狀態，評估儀表板、檢索除錯頁、聊天頁一致 */
+  --ref: #94a3b8;
+  --vector: #60a5fa;
+  --hybrid: #2563eb;
+  --supported: #067755;
+  --insufficient: #a66814;
   color-scheme: light;
   font-family: system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
 }
@@ -41,6 +47,11 @@
     --warn: #fdba74;
     --error-bg: #3b1d1d;
     --notice-bg: #1c2a3a;
+    --ref: #9dabc0;
+    --vector: #a9a6ef;
+    --hybrid: #80adf4;
+    --supported: #8fe0ba;
+    --insufficient: #dfb76c;
 }
 
 * {
@@ -462,8 +473,16 @@ button {
   margin: 6px 0;
 }
 
+.answer .status.supported {
+  color: var(--supported);
+}
+
 .answer .status.insufficient {
-  color: var(--warn);
+  color: var(--insufficient);
+}
+
+.answer .repaired {
+  margin: 0 0 6px;
 }
 
 .segment {
@@ -548,9 +567,15 @@ button {
   }
 }
 
+/* 方法色：BM25 欄、向量欄、RRF 融合欄對應評估儀表板的 BM25、向量、混合 */
+.method-bm25 { --method: var(--ref); }
+.method-vector { --method: var(--vector); }
+.method-fused { --method: var(--hybrid); }
+
 .branch {
   background: var(--panel);
   border: 1px solid var(--line);
+  border-top: 3px solid var(--method, var(--line));
   border-radius: 8px;
   padding: 10px 12px;
   min-width: 0;
@@ -589,7 +614,7 @@ button {
 }
 
 .ranked li.only {
-  border-left: 3px solid var(--accent);
+  border-left: 3px solid var(--method);
 }
 
 .score {
@@ -611,8 +636,18 @@ button {
 }
 
 .tag.only {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--method);
+  color: var(--text);
+}
+
+.tag.only::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--method);
 }
 
 .inspector {

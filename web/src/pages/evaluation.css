@@ -87,12 +87,8 @@
 .evaluation-workspace .plot-values dd { margin: 1px 0 0; color: var(--muted); }
 .evaluation-workspace {
   --track: #e6edf5;
-  --ref: #94a3b8;
-  --vector: #60a5fa;
-  --hybrid: #2563eb;
   --correct: #356bbb;
   --wrong: #b4493f;
-  --insufficient: #a66814;
   --choice: #8462a3;
   --error: #536071;
   --positive: #067755;
@@ -103,12 +99,8 @@
 }
 [data-theme="dark"] .evaluation-workspace {
   --track: #28384a;
-  --ref: #9dabc0;
-  --vector: #a9a6ef;
-  --hybrid: #80adf4;
   --correct: #779fdb;
   --wrong: #dc927e;
-  --insufficient: #dfb76c;
   --choice: #c0a2e0;
   --error: #bac1cc;
   --positive: #8fe0ba;

@@ -143,7 +143,7 @@ def chat_json_stream(cfg: LLMConfig, system: str, user: str, on_delta, opener=ur
     """
     req = _request(cfg, system, user, stream=True, stream_options={"include_usage": True})
     started = time.perf_counter()
-    parts, finish_reason, model, usage = [], None, cfg.model, None
+    parts, finish_reason, model, usage, done = [], None, cfg.model, None, False
     with _opened(opener, req, cfg) as response:
         for raw in response:
             line = raw.decode("utf-8").strip()
@@ -151,6 +151,7 @@ def chat_json_stream(cfg: LLMConfig, system: str, user: str, on_delta, opener=ur
                 continue  # 空行、SSE 註解與 event 行
             data = line[len("data:") :].strip()
             if data == "[DONE]":
+                done = True
                 break
             try:
                 chunk = json.loads(data)
@@ -164,4 +165,7 @@ def chat_json_stream(cfg: LLMConfig, system: str, user: str, on_delta, opener=ur
                     parts.append(text)
                     on_delta(text)
                 finish_reason = choice.get("finish_reason") or finish_reason
+    if parts and not done and finish_reason is None:
+        # 連線在模型送出結束訊號前就關閉：半截內容不拿去解析，避免誤報成「不是有效 JSON」
+        raise ValueError("LLM 串流在完成前中斷（沒有收到結束訊號）")
     return _result("".join(parts) if parts else None, finish_reason, model, usage, started)

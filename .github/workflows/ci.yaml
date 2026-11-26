@@ -41,9 +41,9 @@ jobs:
           UV_PROJECT_ENVIRONMENT=/tmp/core-only uv sync --locked --python 3.12 --no-dev
           /tmp/core-only/bin/python -m ipas_hub.demo
       - name: Lint（ruff check）
-        run: uv run --no-sync ruff check src tests
+        run: uv run --no-sync ruff check src tests web/e2e
       - name: 格式檢查（ruff format --check）
-        run: uv run --no-sync ruff format --check src tests
+        run: uv run --no-sync ruff format --check src tests web/e2e
       - run: uv run --no-sync pytest -p no:cacheprovider
       - name: 離線示範（每個情境須達到預期結果）
         run: uv run --no-sync python -m ipas_hub.demo
@@ -59,7 +59,7 @@ jobs:
         run: docker build --build-arg CODE_VERSION=${{ github.sha }} --target runtime -t ipas-hub:ci .
       - name: 容器啟動檢查
         run: docker run --rm --network none ipas-hub:ci --help
-  # 前端（web/）：型別與 openapi.json 一致、型別檢查、Vitest、建置。Playwright 與打包留到第 5 階段。
+  # 前端（web/）：型別與 openapi.json 一致、型別檢查、lint、Vitest、建置。端對端測試見下方 e2e。
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -77,5 +77,34 @@ jobs:
       - name: API 型別與 openapi.json 一致（src/api/schema.d.ts）
         run: npm run gen:api && git diff --exit-code -- src/api/schema.d.ts
       - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
       - run: npm run build
+  # 端對端：合成 serve（demo 索引＋替身模型，見 web/e2e/fixture_server.py）＋Vite＋Playwright Chromium；不需要 GPU 或 data/
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.9.11"
+      - run: uv sync --locked --python 3.12 --extra serve
+        working-directory: .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: web/playwright-report/
+          retention-days: 7

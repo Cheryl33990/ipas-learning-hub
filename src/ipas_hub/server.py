@@ -174,6 +174,9 @@ class SearchHit(RankedChunk):
     vector_rank: int | None = Field(
         description="在向量分支的名次；只計 RRF 納入融合的前 rrf_pool 名，不在其中或沒有向量時為 null"
     )
+    bm25_matched: bool = Field(
+        description="BM25 分數是否大於 0；bm25_rank 為 null 時用來區分「名次在候選池之後」與「BM25 沒有命中」"
+    )
 
 
 class SearchBranches(BaseModel):
@@ -568,6 +571,7 @@ def create_app(
                     **r.model_dump(),
                     bm25_rank=pool["bm25"].get(i),
                     vector_rank=pool["vector"].get(i) if pool["vector"] is not None else None,
+                    bm25_matched=i in branches["bm25_matched"],
                 )
                 for (i, _), r in zip(pairs, ranked(view, pairs))
             ]

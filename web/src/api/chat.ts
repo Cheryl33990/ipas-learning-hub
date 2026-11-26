@@ -46,7 +46,7 @@ export async function streamChat(
         }),
         stalled,
       ]);
-    } catch (error) {
+    } catch {
       if (signal.aborted) return;
       if (idle.signal.aborted) throw new ApiFailure(0, idleMessage(idleMs));
       throw new ApiFailure(0, "連不到本機服務；請先啟動 serve（預設 127.0.0.1:8100）");

@@ -1,10 +1,23 @@
 <!--
 title: 進度與接手
 status: draft
-updated: 2026-11-25
+updated: 2026-11-26
 -->
 
 # 進度與接手
+
+目前階段與前進判斷（2026-11-26，前端 lint／Playwright 與審查次要項 1～7）：PR #47（I2～I4）已依使用者指示提交、開 PR 並合併（`f678f62`；CI 第一次因測試映像沒有前端原始碼而失敗，補上略過條件後通過）。使用者接著指示處理「lint／Playwright」與「次要項 1～7」。修正在 `chore/web-lint-e2e-minor`，尚未提交。詳見 [審查報告第 8 節](validation/2026-11-25-independent-review-phase-2-web.md#8修正紀錄2026-11-26lintplaywright-與次要項-17)。
+
+- lint：ESLint＋typescript-eslint＋react-hooks 規則，`npm run lint` 進 CI。既有 7 處「來源改變時重設本地狀態」與 1 處 render 中讀 ref，用逐行註解標為例外並寫明理由，改寫另案評估。
+- Playwright：`web/e2e/fixture_server.py` 用正式串流流程與 demo 情境替身模型；7 項聊天情境（含上游斷線、停止顯示）與 2 項檢索頁測試，進 CI 的 `e2e` job。
+- 次要項：1 evaluation.md／interview.md 改兩位小數；2 版本說明與設定寫進彙總 JSON（由原始資料計算），圖表刻度改由資料計算；3 搜尋 API 加 `bm25_matched`，分開「BM25 未命中（0 分）」與「前 20 名外」；4 上游串流沒有結束訊號就斷線時，回報「串流在完成前中斷」；5 聊天頁依據改用 `/v1` 的中文說法並顯示修正次數；6 方法色與狀態色改成全站共用；7 測試改用畫面的 `formatPct`、核對其他評估檔的內容，`test_devllm.py` 註明是工具測試。
+- 證據：pytest 235 passed、8 skipped；Vitest 43 passed；Playwright 9 passed；ruff、OpenAPI、demo、typecheck、lint、build 通過。破壞測試 11 種都至少被一套測試抓到。
+- 未達條件：
+  - `npm audit` 有 1 項中度風險（lint 工具的 minimatch），待修正版發布滿兩週後升級。
+  - 手機寬度與 pg store 仍未實測。
+  - 修正者與審查者是同一個 AI 工具，需要獨立審查。
+- 使用者 2026-11-26 接受 BlueOak-1.0.0（minimatch 等）與 CC-BY-4.0（caniuse-lite）授權，並指示提交、開 PR 並合併。
+- 下一個動作：合併後由使用者決定手機寬度、pg store 實測與獨立審查的安排。
 
 目前階段與前進判斷（2026-11-25，修正審查 I2～I4）：PR #46 已由使用者合併（`76f97f9`），接續處理 I2～I4。修正在 `fix/web-review-i2-i4`，尚未提交。詳見 [審查報告第 7 節](validation/2026-11-25-independent-review-phase-2-web.md#7修正紀錄2026-11-25i2i4)。
 

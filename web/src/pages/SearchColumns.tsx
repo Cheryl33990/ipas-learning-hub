@@ -14,10 +14,14 @@ function score(x: number | null): string {
   return Math.abs(x) >= 1 ? x.toFixed(2) : x.toFixed(4);
 }
 
-/** 其他欄的標籤：BM25／向量顯示該分支在 RRF 候選池中的名次，RRF 顯示是否在融合前 k 名。 */
+/**
+ * 其他欄的標籤：BM25／向量顯示該分支在 RRF 候選池中的名次，RRF 顯示是否在融合前 k 名。
+ * BM25 不在候選池時再分兩種：分數大於 0 但名次在池外，或分數為 0（BM25 根本沒有命中）。
+ */
 function otherTag(r: AlignedRow, b: Branch, k: number, pool: number): { text: string; absent: boolean } {
   if (b === "fused") return r.ranks.fused === null ? { text: `${TITLE.fused} >${k}`, absent: true } : { text: `${TITLE.fused} #${r.ranks.fused}`, absent: false };
   const rank = b === "bm25" ? r.bm25_rank : r.vector_rank;
+  if (b === "bm25" && rank === null && !r.bm25_matched) return { text: `${TITLE.bm25} 未命中（0 分）`, absent: true };
   return rank === null ? { text: `${TITLE[b]} 前 ${pool} 名外`, absent: true } : { text: `${TITLE[b]} #${rank}`, absent: false };
 }
 
@@ -43,7 +47,7 @@ export function Column({
   onSelect: (id: string) => void;
 }) {
   return (
-    <section className="branch" data-branch={branch}>
+    <section className={`branch method-${branch}`} data-branch={branch}>
       <h3>
         {TITLE[branch]} <span className="muted small">{SCORE[branch]}</span>
       </h3>
@@ -55,7 +59,7 @@ export function Column({
         <ol className="ranked">
           {rows.map((r) => {
             const others = BRANCHES.filter((b) => b !== branch && (vectorAvailable || b === "bm25"));
-            const classes = [r.chunk_id === hovered ? "hover" : "", r.chunk_id === selected ? "sel" : "", r.onlyIn ? "only" : ""];
+            const classes = [r.chunk_id === hovered ? "hover" : "", r.chunk_id === selected ? "sel" : "", r.onlyIn ? `only method-${r.onlyIn}` : ""];
             return (
               <li
                 key={r.chunk_id}
@@ -75,7 +79,7 @@ export function Column({
                     return <span key={b} className={`tag ${tag.absent ? "absent" : ""}`}>{tag.text}</span>;
                   })}
                   {r.onlyIn && (
-                    <span className="tag only" title={`只有 ${TITLE[r.onlyIn]} 的前 ${pool} 名含此片段，RRF 分數只來自這個分支`}>
+                    <span className={`tag only method-${r.onlyIn}`} title={`只有 ${TITLE[r.onlyIn]} 的前 ${pool} 名含此片段，RRF 分數只來自這個分支`}>
                       僅 {TITLE[r.onlyIn]}
                     </span>
                   )}

@@ -8,6 +8,16 @@
     "sources": {
       "data/evaluation/heldout-2026-11-18/summary.json": "82189d1980c8744568f7c4c945eb235f3fafb531f137da69593c7242d99180b4",
       "data/evaluation/reparse-2026-11-18/combined.json": "ef00e9ad85f9bd2dc383746692c0903706d533d6b5a5eac5057311d67b9bc439"
+    },
+    "added": {
+      "date": "2026-11-26",
+      "fields": [
+        "reparsed.composition",
+        "setup.k",
+        "setup.temperature",
+        "setup.web"
+      ],
+      "from": "composition 由 combined.json 的 before_after 與 run/meta.json 計算；k、temperature、web 為 exam_eval 的固定設定"
     }
   },
   "setup": {
@@ -23,7 +33,10 @@
       "bm25",
       "vector",
       "hybrid"
-    ]
+    ],
+    "k": 5,
+    "temperature": 0,
+    "web": "none"
   },
   "original": {
     "cases": 243,
@@ -162,6 +175,12 @@
     }
   },
   "reparsed": {
+    "composition": {
+      "reused": 225,
+      "rematched": 18,
+      "added": 5,
+      "rerun_code_version": "54cb88daf5f06fbdd3b85fd001de8f4ab4e435cf"
+    },
     "cases": 248,
     "baseline": "bm25",
     "methods": {

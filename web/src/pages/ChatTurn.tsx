@@ -1,6 +1,6 @@
 // 聊天的一輪：問題、階段、未核對草稿、錯誤與最終回答。只依賴 lib/chat，不載入 PDF，方便以元件測試檢查
 // 「未核對的草稿不得呈現成有依據」與「final 取代草稿」等畫面保證。
-import { generationOf, isDone, segmentWarnings, type Stage, type Turn } from "../lib/chat";
+import { basisLabel, generationOf, isDone, segmentWarnings, type Stage, type Turn } from "../lib/chat";
 import type { Citation } from "./CitationChecks";
 
 export const STAGE: Record<Stage, string> = {
@@ -41,6 +41,7 @@ function Answer({
   if (!turn.final) return null;
   const g = generationOf(turn.final);
   const byId = new Map(g.sources.map((s) => [s.id, s]));
+  const repaired = g.repair_attempts ?? turn.retries.length;
   const cite = (id: string) => {
     const source = byId.get(id);
     if (source) onCite({ source, segments: g.segments.filter((s) => s.citations.includes(id)) });
@@ -48,8 +49,9 @@ function Answer({
   return (
     <div className="answer">
       <p className={`status ${turn.final.status}`}>
-        {turn.final.status === "supported" ? "有依據" : "依據不足"}（{turn.final.basis}）
+        {turn.final.status === "supported" ? "有依據" : "依據不足"}（{basisLabel(turn.final.basis, g.sources)}）
       </p>
+      {repaired > 0 && <p className="repaired small muted">引用檢查後重新生成 {repaired} 次才通過</p>}
       {g.segments.map((s, i) => {
         const flagged = s.check?.flagged || (s.check?.support && s.check.support.verdict !== "supported");
         return (

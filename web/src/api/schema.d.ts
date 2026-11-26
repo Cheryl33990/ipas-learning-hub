@@ -375,6 +375,11 @@ export interface components {
              * @description 在向量分支的名次；只計 RRF 納入融合的前 rrf_pool 名，不在其中或沒有向量時為 null
              */
             vector_rank: number | null;
+            /**
+             * Bm25 Matched
+             * @description BM25 分數是否大於 0；bm25_rank 為 null 時用來區分「名次在候選池之後」與「BM25 沒有命中」
+             */
+            bm25_matched: boolean;
         };
         /** SearchRequest */
         SearchRequest: {
