@@ -6,7 +6,19 @@ updated: 2026-11-27
 
 # 進度與接手
 
-目前階段與前進判斷（2026-11-27，非文字對比與 Firefox）：使用者指示處理非文字元素對比度與 Firefox 測試。分支 `test/non-text-contrast-and-firefox`，尚未提交。詳見 [審查報告第 11 節](validation/2026-11-25-independent-review-phase-2-web.md#11實測紀錄2026-11-27非文字對比與-firefox)。
+目前階段與前進判斷（2026-11-27，面試用文件同步）：使用者請 AI 評估專案成熟度、README 是否放 RAG 可視化、貢獻與矛盾，並指示修正。分支 `docs/sync-status-and-readme-screens`，尚未提交。
+
+- 現況：PR #41～#52 都已合併，`main` = `524b2ab`。下方 11-26、11-27 各段原寫「尚未提交」，已補註合併的 PR。
+- 本輪修改（只改文件與截圖，沒有改程式）：
+  - README 中英文：加兩張網頁截圖（檢索除錯、聊天＋證據檢查器），用 `web/e2e/fixture_server.py` 合成索引與替身模型，以 Playwright Chromium 1440×900 淺色截取；「為什麼」表格補 248 題補充結果（+5.65）並連到評估段；專案結構註明 `web/prototypes/` 是歷史原型。
+  - [EVIDENCE](../../EVIDENCE.md)：新增「網頁介面」一節，把前端主張對應到 Vitest／Playwright 測試。
+  - [interview](../../interview.md)：新增第 7 節網頁介面；CI 清單補前端；開頭的缺口說法與後文的試跑紀錄一致。
+  - [brief](brief.md)：補第 4 階段合併紀錄與第 5 階段實際狀態（Docker 打包前端未做、範圍待確認）。
+- 驗證：Markdown 相對連結與錨點檢查；沒有重跑 pytest／Vitest／Playwright（本輪沒有程式變更）。
+- 未處理（待使用者決定）：`web/prototypes/` 是否移除；評估數字在 README、interview、evaluation 多處重複，尚未收斂成單一來源；本檔歷史段落未壓縮。
+- 下一個動作：使用者審查 diff，決定是否提交、開 PR。
+
+目前階段與前進判斷（2026-11-27，非文字對比與 Firefox）：使用者指示處理非文字元素對比度與 Firefox 測試。分支 `test/non-text-contrast-and-firefox`。後續：已以 PR #52 合併（`f2295e0`）。詳見 [審查報告第 11 節](validation/2026-11-25-independent-review-phase-2-web.md#11實測紀錄2026-11-27非文字對比與-firefox)。
 
 - 非文字對比（3:1）：找到 5 類不足並已修正：
   - 導覽列目前頁面 1.13／1.78。
@@ -21,7 +33,7 @@ updated: 2026-11-27
 - 未達條件：原生核取方塊與捲軸、hover 狀態未量；Safari／WebKit、實機、螢幕閱讀器未測。實測者與修正者是同一個 AI 工具。
 - 下一個動作：使用者決定是否提交、開 PR。
 
-目前階段與前進判斷（2026-11-26，鍵盤操作與深色模式對比度）：使用者指示檢查鍵盤操作與深色模式對比度。分支 `test/keyboard-and-contrast`，尚未提交。詳見 [審查報告第 10 節](validation/2026-11-25-independent-review-phase-2-web.md#10實測紀錄2026-11-26鍵盤操作與深色模式對比度)。
+目前階段與前進判斷（2026-11-26，鍵盤操作與深色模式對比度）：使用者指示檢查鍵盤操作與深色模式對比度。分支 `test/keyboard-and-contrast`。後續：已以 PR #51 合併（`08da419`）。詳見 [審查報告第 10 節](validation/2026-11-25-independent-review-phase-2-web.md#10實測紀錄2026-11-26鍵盤操作與深色模式對比度)。
 
 - 對比度：淺色、深色共 14 個頁面狀態，只有深色檢索頁選取列的次要文字是 3.66:1，已改用主文字色。
 - 鍵盤：7 頁 Tab 都能到達所有可操作元素且焦點框可見；略過連結、聊天送出與開引用、停止、檢索選片段、主題切換、評估篩選都能只用鍵盤完成。
@@ -29,7 +41,7 @@ updated: 2026-11-27
 - 未達條件：非文字元素的對比、螢幕閱讀器、Firefox／Safari／實機未測。實測者與修正者是同一個 AI 工具。
 - 下一個動作：使用者決定是否提交、開 PR。
 
-目前階段與前進判斷（2026-11-26，手機寬度與 pg store 實測）：使用者指示實測審查時未驗證的手機寬度與 pg store。分支 `test/mobile-width-and-pg-store`，尚未提交。詳見 [審查報告第 9 節](validation/2026-11-25-independent-review-phase-2-web.md#9實測紀錄2026-11-26手機寬度與-pg-store)。
+目前階段與前進判斷（2026-11-26，手機寬度與 pg store 實測）：使用者指示實測審查時未驗證的手機寬度與 pg store。分支 `test/mobile-width-and-pg-store`。後續：已以 PR #49 合併（`4d63d24`）。詳見 [審查報告第 9 節](validation/2026-11-25-independent-review-phase-2-web.md#9實測紀錄2026-11-26手機寬度與-pg-store)。
 
 - pg store：臨時 pgvector 容器（用完即刪，沒有動使用者的資料庫）。17 項 pg 測試全跑通過；正式索引 `ce5090f4…` 以 209 個查詢 × k=1／5／20 比對檔案索引，三分支、候選池、`bm25_matched`、`search()` 與觀測 API 都 0 項不符。
 - 手機寬度：375／768 px 共 16 個頁面組合，只有評估研究頁被長版本字串撐寬；已修 `.facts` 格線並新增 `e2e/mobile.spec.ts`（6 頁）。回退修正時測試會失敗。
@@ -37,7 +49,7 @@ updated: 2026-11-27
 - 未達條件：實機與 Safari、鍵盤與螢幕閱讀器、深色模式對比度未系統性檢查；`serve --store pg` 整套服務只由既有 pytest 涵蓋。實測者與修正者是同一個 AI 工具。
 - 下一個動作：使用者決定是否提交、開 PR。
 
-目前階段與前進判斷（2026-11-26，前端 lint／Playwright 與審查次要項 1～7）：PR #47（I2～I4）已依使用者指示提交、開 PR 並合併（`f678f62`；CI 第一次因測試映像沒有前端原始碼而失敗，補上略過條件後通過）。使用者接著指示處理「lint／Playwright」與「次要項 1～7」。修正在 `chore/web-lint-e2e-minor`，尚未提交。詳見 [審查報告第 8 節](validation/2026-11-25-independent-review-phase-2-web.md#8修正紀錄2026-11-26lintplaywright-與次要項-17)。
+目前階段與前進判斷（2026-11-26，前端 lint／Playwright 與審查次要項 1～7）：PR #47（I2～I4）已依使用者指示提交、開 PR 並合併（`f678f62`；CI 第一次因測試映像沒有前端原始碼而失敗，補上略過條件後通過）。使用者接著指示處理「lint／Playwright」與「次要項 1～7」。修正在 `chore/web-lint-e2e-minor`。後續：已以 PR #48 合併（`90ff1f8`）；`npm audit` 的 minimatch 已由 Dependabot PR #50 升級（`524b2ab`）。詳見 [審查報告第 8 節](validation/2026-11-25-independent-review-phase-2-web.md#8修正紀錄2026-11-26lintplaywright-與次要項-17)。
 
 - lint：ESLint＋typescript-eslint＋react-hooks 規則，`npm run lint` 進 CI。既有 7 處「來源改變時重設本地狀態」與 1 處 render 中讀 ref，用逐行註解標為例外並寫明理由，改寫另案評估。
 - Playwright：`web/e2e/fixture_server.py` 用正式串流流程與 demo 情境替身模型；7 項聊天情境（含上游斷線、停止顯示）與 2 項檢索頁測試，進 CI 的 `e2e` job。

@@ -1,7 +1,7 @@
 <!--
 title: 專案簡述
 status: draft
-updated: 2026-11-25
+updated: 2026-11-27
 -->
 
 # 專案簡述
@@ -81,6 +81,10 @@ updated: 2026-11-25
 - 檢索除錯頁用真實索引（hybrid）實際操作，三欄與 `search()` 的結果一致。
 - 儀表板的數字與原始檔案、README／evaluation.md 的表格一致，至少抽核 243 題主表與引用核對的 67%／54%。
 - Vitest 測對齊與彙總計算；typecheck、build、CI 通過。
+
+第 4 階段已以 PR #44、#45 merge。
+
+第 5 階段目前狀態（依 git 紀錄整理，2026-11-27；不是新的範圍決策）：原訂第 5 階段的「Vitest、Playwright、CI 前端 job」已在審查修正中完成（PR #47～#52：ESLint、Chromium／Firefox Playwright、鍵盤、對比度、手機寬度）。README 已加入用合成資料截取的網頁畫面，示範 GIF 仍是 AnythingLLM。「Docker multi-stage 打包前端、由後端提供建置後的靜態檔」尚未做，也尚未重新確認是否仍在範圍內；README 照實寫為後續階段。
 
 ## iPAS 改寫檢索漏找（2026-11-19）
 
