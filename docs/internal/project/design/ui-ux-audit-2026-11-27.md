@@ -311,7 +311,7 @@ Tabs: [對照表] [三欄]
 | 工作台框架 | `WorkspaceShell.tsx`、`App.tsx` | 主題未選過時跟隨系統；工具列只留主題 IconButton；檢索除錯導覽優先選有向量的知識庫 | G08、S11 |
 | 回答品質判讀 | `lib/chat.ts`（`reviewSegment`、`citationSummary`、`answerTone`） | 逐句歸類為通過／不一致／需確認／未核對；只有全部通過才是 success。只改畫面判讀，不改後端資料 | C01、C02 |
 | 聊天頁 | `ChatPage.tsx`、`ChatTurn.tsx`、`CitationChecks.tsx`、`CitationPanel.tsx` | 執行（中性 Badge）／依據（後端原文）／引用核對（彙總 Badge）分開；不一致句加「驗證結果不一致，需進一步確認」（不用 ⚠，/v1 文字不變）；Composer（模型→問題→送出）；檢查器改 ARIA tabs、收合時讓出寬度；檢索分頁顯示文件·頁碼·預覽；只有被點的引用標記呈按下 | C01–C13 |
-| 檢索除錯頁 | `SearchPage.tsx`、`SearchColumns.tsx`、`parts.tsx` | 有標籤的表單；知識庫選項「代碼 · 文件名稱」；摘要列（Embedding、服務方法、可複製的短索引 ID）；完整版本資訊收進 Accordion；預設「對照表」＋「三欄」tabs；名次格分「#N」「前 k 名外（候選池 #M）」「前 20 名外」「未命中（0 分）」，以文字＋線型區分；分數一律帶量尺；名次說明改 InfoTip；檢查器標題為文件·頁碼 | S01–S10 |
+| 檢索除錯頁 | `SearchPage.tsx`、`SearchColumns.tsx`、`parts.tsx` | 有標籤的表單；知識庫選項：只有一份文件時「代碼 · 文件名稱」，多份時「代碼 · N 份文件」（使用者實測回報：原本「ipas · 初級科目 1 … 等 5 份」會被讀成某份文件有 5 份，已改）；摘要列（Embedding、服務方法、可複製的短索引 ID）；完整版本資訊收進 Accordion；預設「對照表」＋「三欄」tabs；名次格分「#N」「前 k 名外（候選池 #M）」「前 20 名外」「未命中（0 分）」，以文字＋線型區分；分數一律帶量尺；名次說明改 InfoTip；檢查器標題為文件·頁碼 | S01–S10 |
 | 文件與證據頁 | `Overview.tsx`、`DocumentDetail.tsx`、`PageViewer.tsx`、`PagePanes.tsx`、`ChunkInspector.tsx` | PageHeader；索引 ID／SHA 可複製；PDF 狀態改 Badge；片段跳轉收進 Accordion；片段清單顯示文字預覽；PDF 缺檔訊息改白話＋「為什麼？」；載入改 Skeleton；錯誤改 Alert＋技術細節 | D01、D02、P01、P02、G09 |
 | 評估頁 | `EvaluationWorkspace.tsx`、`EvaluationCharts.tsx`、`EvalPage.tsx` | 總覽＝效果量＋CI＋改善退步＋答對率；比較＝結果分布＋延遲＋權衡（不再重複兩張圖）；評估研究套 PageHeader、表頭中文化（英文放 title）；圖表文字 ≥ 12 px | E01–E04 |
 | 測試 | `src/ui/tokens.test.ts`、`lib/chat.test.ts`、`pages/components.test.tsx`、`e2e/*.spec.ts`、`tests/test_api.py` | 新增 token 靜態檢查、品質判讀 4 種組合、綠色規則、對照表三種「沒出現」、CopyableIdentifier；e2e 改用 `data-chunk-id` 與 tabs，新增對照表、tabs 方向鍵、mis-cited 不得綠色的斷言；API 測試鎖 `text` 與片段全文一致 | 全部 |

@@ -5,7 +5,7 @@ import { formatRoute } from "../lib/route";
 import { Accordion, Badge, Button, buttonClass, Card, CopyableIdentifier, EmptyState, InfoTip, PageHeader, Skeleton, TabPanel, Tabs } from "../ui";
 import { ChunkInspector } from "./ChunkInspector";
 import { ErrorBox, useDocNames } from "./parts";
-import { Column, ComparisonTable, comparisonRows, DataVersion, METHOD_LABEL, type DataVersionInfo } from "./SearchColumns";
+import { Column, ComparisonTable, comparisonRows, DataVersion, kbOptionLabel, METHOD_LABEL, type DataVersionInfo } from "./SearchColumns";
 
 function go(kb: string, q: string, k: number) {
   window.location.hash = formatRoute({ name: "search", kb, q, k });
@@ -14,16 +14,13 @@ function go(kb: string, q: string, k: number) {
 type View = "table" | "columns";
 const VIEWS = [{ value: "table", label: "對照表" }, { value: "columns", label: "三欄" }] as const;
 
-/** 下拉選單的知識庫名稱：代碼＋文件名稱（API 沒有知識庫顯示名稱，不自行命名；選項值仍是原代碼）。 */
+/** 下拉選單的知識庫名稱（規則見 kbOptionLabel）。 */
 function useKbLabels(kbs: string[]) {
   const docs = useLoad(() => Promise.all(kbs.map((kb) =>
     unwrap(api.GET("/api/kb/{kb}/docs", { params: { path: { kb } } })).then((d) => [kb, d.documents.map((x) => x.name)] as const,
       () => [kb, [] as string[]] as const))), [kbs.join("\n")]);
   const names = new Map(docs.state === "ready" ? docs.data : []);
-  return (kb: string) => {
-    const list = names.get(kb) ?? [];
-    return list.length ? `${kb} · ${list[0]}${list.length > 1 ? ` 等 ${list.length} 份` : ""}` : kb;
-  };
+  return (kb: string) => kbOptionLabel(kb, [...(names.get(kb) ?? [])]);
 }
 
 export function SearchPage({ kb, q, k }: { kb: string; q?: string; k: number }) {

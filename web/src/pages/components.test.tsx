@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { align, BRANCHES, type Ranked } from "../lib/align";
 import { applyEvent, failTurn, newTurn, stopTurn, type ChatEvent, type Segment, type Turn } from "../lib/chat";
 import { TurnView } from "./ChatTurn";
-import { Column, ComparisonTable, comparisonRows, DataVersion } from "./SearchColumns";
+import { Column, ComparisonTable, comparisonRows, DataVersion, kbOptionLabel } from "./SearchColumns";
 import { CopyableIdentifier } from "../ui";
 
 const noop = () => undefined;
@@ -210,5 +210,13 @@ describe("CopyableIdentifier", () => {
     expect(out).toContain(`<span class="sr-only">${id}</span>`);
     expect(out).toContain("d6feb1f0…42ca142".replace("42ca142", "2ca142"));
     expect(out).toContain('aria-label="複製索引 ID"');
+  });
+});
+
+describe("knowledge base option label (UI/UX 審查 S02)", () => {
+  it("names the only document, otherwise counts documents without picking one", () => {
+    expect(kbOptionLabel("syn", ["合成教材"])).toBe("syn · 合成教材");
+    expect(kbOptionLabel("ipas", ["初級科目 1", "初級科目 2", "中級科目 1", "中級科目 2", "中級科目 3"])).toBe("ipas · 5 份文件");
+    expect(kbOptionLabel("empty", [])).toBe("empty");
   });
 });

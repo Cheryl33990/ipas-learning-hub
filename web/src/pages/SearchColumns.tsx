@@ -212,3 +212,12 @@ export function DataVersion({ version, fromSearch, rrf }: { version: DataVersion
     </dl>
   );
 }
+/**
+ * 下拉選單的知識庫名稱（API 沒有知識庫顯示名稱，不自行命名；選項值仍是原代碼）：
+ * 只有一份文件時接文件名稱；多份時只寫份數，不挑其中一份代表整個知識庫（避免讀成「某份文件有 N 份」）。
+ */
+export function kbOptionLabel(kb: string, documents: string[]): string {
+  if (documents.length === 1) return `${kb} · ${documents[0]}`;
+  return documents.length > 1 ? `${kb} · ${documents.length} 份文件` : kb;
+}
+
