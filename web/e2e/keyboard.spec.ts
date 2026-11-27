@@ -1,12 +1,18 @@
-// 只用鍵盤：Tab 能到達每個可見的可操作元素且焦點框看得到，主要流程（略過連結、聊天送出與開引用、
+// 只用鍵盤：Tab 能到達每個可見的可操作元素，焦點框看得到且與背景達 3:1（淺色與深色），主要流程（略過連結、聊天送出與開引用、
 // 停止、檢索選片段、主題切換、評估篩選）都能完成。
 import { expect, test, type Page } from "@playwright/test";
-import { QUESTIONS } from "./a11y";
+import { focusRingIssue, QUESTIONS, useTheme } from "./a11y";
 
 /** 從頁首一路按 Tab，記錄每個停留點；回到已走過的元素就停止。 */
 async function tabThrough(page: Page) {
   await page.evaluate(() => {
-    (document.activeElement as HTMLElement | null)?.blur();
+    // 從文件最前面開始走：Firefox 在 blur() 後仍從上一個焦點位置接著 Tab（hash 路由換頁不會重設），
+    // 所以先讓開頭的暫時元素取得焦點，第一次 Tab 後移除
+    const start = document.createElement("span");
+    start.tabIndex = -1;
+    start.dataset.kbStart = "";
+    document.body.prepend(start);
+    start.focus();
     document.querySelectorAll("[data-kb-key]").forEach((el) => el.removeAttribute("data-kb-key"));
     let i = 0;
     for (const el of document.querySelectorAll<HTMLElement>(
@@ -19,8 +25,10 @@ async function tabThrough(page: Page) {
   const expected = await page.locator("[data-kb-key]").count();
   const reached = new Set<string>();
   const withoutRing: string[] = [];
+  const lowContrast: string[] = [];
   for (let i = 0; i < expected + 20; i++) {
     await page.keyboard.press("Tab");
+    if (i === 0) await page.evaluate(() => document.querySelector("[data-kb-start]")?.remove());
     const now = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement | null;
       if (!el || el === document.body) return null;
@@ -32,10 +40,12 @@ async function tabThrough(page: Page) {
     if (reached.has(now.key)) break;
     reached.add(now.key);
     if (!now.ring) withoutRing.push(now.label);
+    const issue = await focusRingIssue(page);
+    if (issue) lowContrast.push(`${issue.text} ${issue.ratio}:1（${issue.color} on ${issue.background}）`);
   }
   const missed = await page.locator("[data-kb-key]").evaluateAll((els, got) =>
     els.filter((el) => !got.includes((el as HTMLElement).dataset.kbKey!)).map((el) => el.outerHTML.slice(0, 80)), [...reached]);
-  return { missed, withoutRing };
+  return { missed, withoutRing, lowContrast };
 }
 
 const PAGES: [string, string][] = [
@@ -47,14 +57,16 @@ const PAGES: [string, string][] = [
   ["聊天", "/#/chat"],
 ];
 
-for (const [name, path] of PAGES) {
-  test(`every control is reachable by Tab with a visible focus ring: ${name}`, async ({ page }) => {
+for (const theme of ["light", "dark"] as const) for (const [name, path] of PAGES) {
+  test(`every control is reachable by Tab with a visible focus ring (${theme}): ${name}`, async ({ page }) => {
+    await useTheme(page, theme);
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.waitForLoadState("networkidle");
-    const { missed, withoutRing } = await tabThrough(page);
+    const { missed, withoutRing, lowContrast } = await tabThrough(page);
     expect(missed, "Tab 到不了的元素").toEqual([]);
     expect(withoutRing, "取得焦點時沒有焦點框").toEqual([]);
+    expect(lowContrast, "焦點框與背景對比不足 3:1").toEqual([]);
   });
 }
 

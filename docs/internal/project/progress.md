@@ -1,10 +1,25 @@
 <!--
 title: 進度與接手
 status: draft
-updated: 2026-11-26
+updated: 2026-11-27
 -->
 
 # 進度與接手
+
+目前階段與前進判斷（2026-11-27，非文字對比與 Firefox）：使用者指示處理非文字元素對比度與 Firefox 測試。分支 `test/non-text-contrast-and-firefox`，尚未提交。詳見 [審查報告第 11 節](validation/2026-11-25-independent-review-phase-2-web.md#11實測紀錄2026-11-27非文字對比與-firefox)。
+
+- 非文字對比（3:1）：找到 5 類不足並已修正：
+  - 導覽列目前頁面 1.13／1.78。
+  - 引用標記按下 1.09／1.28。
+  - 檢索選取列。
+  - 淺色 BM25／向量色 2.15～2.56。
+  - 篩選後堆疊長條相鄰段 2.87。
+
+  焦點框與輸入框都達標。
+- Firefox：新增 Playwright `firefox` project，進 CI。Firefox 只有 Tab 走訪的起點和 Chromium 不同，調整測試後兩個瀏覽器各 69 項通過，Firefox 重複兩輪也穩定。
+- 證據：7 種破壞變體都被抓到；Playwright 138 passed、Vitest 43 passed，typecheck、lint、build 通過。
+- 未達條件：原生核取方塊與捲軸、hover 狀態未量；Safari／WebKit、實機、螢幕閱讀器未測。實測者與修正者是同一個 AI 工具。
+- 下一個動作：使用者決定是否提交、開 PR。
 
 目前階段與前進判斷（2026-11-26，鍵盤操作與深色模式對比度）：使用者指示檢查鍵盤操作與深色模式對比度。分支 `test/keyboard-and-contrast`，尚未提交。詳見 [審查報告第 10 節](validation/2026-11-25-independent-review-phase-2-web.md#10實測紀錄2026-11-26鍵盤操作與深色模式對比度)。
 
