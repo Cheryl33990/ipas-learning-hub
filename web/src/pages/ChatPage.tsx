@@ -14,9 +14,11 @@ import { formatRoute } from "../lib/route";
 import { CitationPanel } from "./CitationPanel";
 import type { Citation, OpenCitationEvidence } from "./CitationChecks";
 import { STAGE, Timeline, TurnView } from "./ChatTurn";
-import { ErrorBox } from "./parts";
+import { ChunkSummary, ErrorBox, useDocNames } from "./parts";
+import { Button, buttonClass, PageHeader, SectionHeader, TabPanel, Tabs } from "../ui";
 
 const VIEWS = ["引用", "檢索", "執行"] as const;
+const VIEW_TABS = VIEWS.map((value) => ({ value, label: value }));
 type View = (typeof VIEWS)[number];
 
 export function ChatPage({ onOpenEvidence }: { onOpenEvidence?: OpenCitationEvidence }) {
@@ -29,7 +31,7 @@ export function ChatPage({ onOpenEvidence }: { onOpenEvidence?: OpenCitationEvid
   const [turns, setTurns] = useState<Turn[]>([]);
   const [inspectedId, inspect] = useState<number>();
   const [view, setView] = useState<View>("引用");
-  const [citation, setCitation] = useState<{ turnId: number; value: Citation }>();
+  const [citation, setCitation] = useState<{ turnId: number; value: Citation; marker: string }>();
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [focusInspector, setFocusInspector] = useState(0);
   const inspectorHeading = useRef<HTMLHeadingElement>(null);
@@ -51,6 +53,7 @@ export function ChatPage({ onOpenEvidence }: { onOpenEvidence?: OpenCitationEvid
   const inspectedTurn = turns.find((turn) => turn.id === inspectedId);
   const kbOf = (name: string) => models.find((item) => item.model === name)?.kb;
   const inspectedKb = inspectedTurn && kbOf(inspectedTurn.model);
+  const docNames = useDocNames(inspectedKb);
   const activeCitation = citation?.turnId === inspectedId ? citation : undefined;
   const update = (id: number, change: (turn: Turn) => Turn) =>
     setTurns((all) => all.map((turn) => turn.id === id ? change(turn) : turn));
@@ -98,23 +101,23 @@ export function ChatPage({ onOpenEvidence }: { onOpenEvidence?: OpenCitationEvid
   }
 
   return (
-    <div className="document-workspace">
-      <header className="document-page-heading">
-        <h1>RAG 聊天</h1>
-        <p>每題獨立送出。可檢視回答引用、檢索結果與本輪執行狀態。</p>
-      </header>
-      <div className="chat-layout">
+    <div className="document-workspace chat-workspace">
+      <PageHeader title="RAG 聊天" description="提出問題，閱讀回答，並逐句檢查引用依據。" />
+      <div className={inspectorOpen ? "chat-layout" : "chat-layout inspector-collapsed"}>
         <section className="chat" aria-label="問題與回答">
-          {kbs.state === "loading" && <p role="status">載入模型清單…</p>}
-          {kbs.state === "error" && <ErrorBox error={kbs.error}><button type="button" onClick={() => setLoadAttempt((n) => n + 1)}>重試載入模型</button></ErrorBox>}
+          {kbs.state === "loading" && <p role="status" className="muted">載入模型清單…</p>}
+          {kbs.state === "error" && <ErrorBox error={kbs.error}><Button onClick={() => setLoadAttempt((n) => n + 1)}>重試載入模型</Button></ErrorBox>}
           {kbs.state === "ready" && !models.length && <p className="notice" role="status">目前沒有可用的聊天模型。</p>}
-          {!turns.length && model && <p className="chat-empty">輸入問題後，即可查看回答與引用依據。</p>}
+          {!turns.length && model && <div className="chat-empty">
+            <p><strong>從一個問題開始。</strong>回答的每一句會標出引用來源，點 [教材N] 可在右側檢查原文與核對結果。</p>
+            <p className="small muted">紀錄只存在這個分頁，重新整理後會清除。</p>
+          </div>}
           {turns.map((turn) => (
             <TurnView key={turn.id} turn={turn}
-              active={activeCitation && `${activeCitation.turnId}:${activeCitation.value.source.id}`}
+              active={activeCitation && `${activeCitation.turnId}:${activeCitation.marker}`}
               onInspect={() => showInspector(turn.id, "執行")}
-              onCite={(value) => {
-                setCitation({ turnId: turn.id, value });
+              onCite={(value, marker) => {
+                setCitation({ turnId: turn.id, value, marker });
                 showInspector(turn.id, "引用");
               }}
               onRetry={!running && (turn.stage === "error" || turn.stage === "stopped")
@@ -122,19 +125,23 @@ export function ChatPage({ onOpenEvidence }: { onOpenEvidence?: OpenCitationEvid
                 : undefined}
             />
           ))}
-          <form className="ask" onSubmit={(event) => {
+          <form className="composer" onSubmit={(event) => {
             event.preventDefault();
             void ask(question, model, true);
           }}>
-            <label className="chat-field">模型
-              <select value={model} onChange={(event) => setModel(event.target.value)} disabled={running || !models.length}>
-                {!models.length && <option value="">無可用模型</option>}
-                {models.map((item) => <option key={item.model} value={item.model}>{item.model}（{item.kb}）</option>)}
-              </select>
-            </label>
-            <label className="chat-field">問題
+            <div className="composer-bar">
+              <label className="composer-model">
+                <span className="ui-field__label">模型</span>
+                <select value={model} onChange={(event) => setModel(event.target.value)} disabled={running || !models.length}>
+                  {!models.length && <option value="">無可用模型</option>}
+                  {models.map((item) => <option key={item.model} value={item.model}>{item.model}（{item.kb}）</option>)}
+                </select>
+              </label>
+            </div>
+            <label className="composer-question">
+              <span className="sr-only">問題</span>
               <textarea value={question} onChange={(event) => setQuestion(event.target.value)}
-                placeholder="輸入問題，Ctrl+Enter 送出" rows={3}
+                placeholder="輸入問題" rows={3} aria-describedby="composer-hint"
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
                     event.preventDefault();
@@ -142,41 +149,45 @@ export function ChatPage({ onOpenEvidence }: { onOpenEvidence?: OpenCitationEvid
                   }
                 }} />
             </label>
-            <div className="chat-actions">
-              <button className="document-primary" type={running ? "button" : "submit"} disabled={!running && (!question.trim() || !model)}
+            <div className="composer-actions">
+              <p className="small muted" id="composer-hint">
+                {running ? "停止顯示後，後端可能仍在執行。" : !question.trim() ? "輸入問題後可送出 · Ctrl+Enter 送出" : "Ctrl+Enter 送出"}
+              </p>
+              <button className={buttonClass(running ? "secondary" : "primary")} type={running ? "button" : "submit"}
+                disabled={!running && (!question.trim() || !model)}
                 onClick={running ? stop : undefined}>{running ? "停止顯示" : "送出"}</button>
-              <p className="small muted">重新整理會清除本分頁紀錄。停止顯示後，後端可能仍在執行。</p>
             </div>
           </form>
         </section>
         <aside className="citations" aria-labelledby="chat-inspector-heading">
-          <div className="turn-header">
-            <h2 id="chat-inspector-heading" ref={inspectorHeading} tabIndex={-1}>證據檢查器</h2>
-            <button type="button" aria-expanded={inspectorOpen} aria-controls="chat-inspector-content"
-              onClick={() => setInspectorOpen(!inspectorOpen)}>{inspectorOpen ? "收合" : "展開"}</button>
-          </div>
+          <SectionHeader id="chat-inspector-heading" titleRef={inspectorHeading} tabIndex={-1} title="證據檢查器"
+            actions={<Button size="sm" variant="ghost" aria-expanded={inspectorOpen} aria-controls="chat-inspector-content"
+              aria-label={inspectorOpen ? "收合證據檢查器" : "展開證據檢查器"}
+              onClick={() => setInspectorOpen(!inspectorOpen)}>{inspectorOpen ? "收合" : "展開"}</Button>} />
           <div id="chat-inspector-content" hidden={!inspectorOpen}>
-            <div className="chat-views" role="group" aria-label="檢查項目">
-              {VIEWS.map((tab) => <button key={tab} type="button" aria-pressed={view === tab} onClick={() => setView(tab)}>{tab}</button>)}
-            </div>
+            <Tabs label="檢查項目" idBase="chat-inspector" tabs={VIEW_TABS} value={view} onChange={setView} />
             {inspectedTurn && <p className="small muted chat-inspected-question">第 {inspectedTurn.id} 輪 · {inspectedTurn.question}</p>}
-            {view === "引用" && <CitationPanel kb={inspectedKb} citation={activeCitation?.value} onOpenEvidence={onOpenEvidence} />}
-            {view === "檢索" && (inspectedTurn && inspectedTurn.hits.length > 0
-              ? <ol className="chat-hits">{inspectedTurn.hits.map((hit) => (
-                <li key={hit.chunk_id}>
-                  {inspectedKb ? <a href={formatRoute({ name: "chunk", kb: inspectedKb, chunk: hit.chunk_id })}>{hit.chunk_id}</a> : hit.chunk_id}
-                  <span className="muted small"> 頁標 {hit.page_label || "未記錄"}</span>
-                </li>
-              ))}</ol>
-              : <p className="muted">此輪目前沒有可顯示的檢索結果。</p>)}
-            {view === "執行" && (inspectedTurn ? <>
-              <p>{STAGE[inspectedTurn.stage]}</p>
-              <p className="small muted">以下為瀏覽器從送出到收到事件的時間。</p>
-              <Timeline turn={inspectedTurn} />
-              {inspectedTurn.retries.length > 0 && <ol>{inspectedTurn.retries.map((reason, index) => (
-                <li key={index}>引用檢查後重新生成：{reason}</li>
-              ))}</ol>}
-            </> : <p className="muted">送出問題後可查看執行紀錄。</p>)}
+            {VIEWS.map((tab) => <TabPanel key={tab} idBase="chat-inspector" value={tab} active={view === tab} className="chat-inspector-panel">
+              {tab === "引用" && <CitationPanel kb={inspectedKb} citation={activeCitation?.value} onOpenEvidence={onOpenEvidence} />}
+              {tab === "檢索" && (inspectedTurn && inspectedTurn.hits.length > 0
+                ? <ol className="chat-hits">{inspectedTurn.hits.map((hit) => (
+                  <li key={hit.chunk_id}>
+                    <ChunkSummary doc={hit.doc} docName={docNames.get(hit.doc)} pageLabel={hit.page_label} text={hit.text} />
+                    {inspectedKb
+                      ? <a className="small" href={formatRoute({ name: "chunk", kb: inspectedKb, chunk: hit.chunk_id })}>開啟 <span className="mono">{hit.chunk_id}</span></a>
+                      : <span className="mono small">{hit.chunk_id}</span>}
+                  </li>
+                ))}</ol>
+                : <p className="muted">此輪目前沒有可顯示的檢索結果。</p>)}
+              {tab === "執行" && (inspectedTurn ? <>
+                <p><strong>{STAGE[inspectedTurn.stage]}</strong></p>
+                <p className="small muted">「完成」表示串流正常結束，不代表回答正確；回答品質請看引用核對。以下為瀏覽器從送出到收到事件的時間。</p>
+                <Timeline turn={inspectedTurn} />
+                {inspectedTurn.retries.length > 0 && <ol>{inspectedTurn.retries.map((reason, index) => (
+                  <li key={index}>引用檢查後重新生成：{reason}</li>
+                ))}</ol>}
+              </> : <p className="muted">送出問題後可查看執行紀錄。</p>)}
+            </TabPanel>)}
           </div>
         </aside>
       </div>

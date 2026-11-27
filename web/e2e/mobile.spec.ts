@@ -28,9 +28,16 @@ const PAGES: [string, string, (page: Page) => Promise<void>][] = [
     await page.locator('a[aria-label^="查看文件詳細"]').first().click();
     await expect(page.getByRole("heading", { name: "版本與索引" })).toBeVisible();
   }],
-  ["檢索除錯（三欄＋選取片段）", "/#/kb/syn/search?q=" + encodeURIComponent("資料隱私與雜訊") + "&k=8", async (page) => {
-    await page.locator(".ranked-select").first().click();
+  ["檢索除錯（對照表＋選取片段＋索引資訊）", "/#/kb/syn/search?q=" + encodeURIComponent("資料隱私與雜訊") + "&k=8", async (page) => {
+    await page.locator(".compare-select").first().click();
+    await page.getByText("索引與 RRF 詳細資訊").click();
     await expect(page.getByLabel("本次檢索的資料版本")).toBeVisible();
+    // 窄螢幕仍在同一張卡片內看到三種方法的名次（審查 S10）
+    await expect(page.locator(".compare-row").first().locator(".rank-cell")).toHaveCount(3);
+  }],
+  ["檢索除錯（三欄）", "/#/kb/syn/search?q=" + encodeURIComponent("資料隱私與雜訊") + "&k=8", async (page) => {
+    await page.getByRole("tab", { name: "三欄" }).click();
+    await page.locator(".ranked-select").first().click();
   }],
   ["評估總覽", "/#/evaluation", async (page) => { await expect(page.getByRole("heading", { level: 1 })).toBeVisible(); }],
   ["實驗比較", "/#/eval", async (page) => { await expect(page.getByRole("heading", { level: 1 })).toBeVisible(); }],

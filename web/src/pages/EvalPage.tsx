@@ -1,4 +1,5 @@
 import { Component, useMemo } from "react";
+import { PageHeader } from "../ui";
 import {
   cellKey,
   citationStats,
@@ -182,7 +183,7 @@ function Testset() {
               <th>模型</th>
               <th>方法</th>
               <th>k=5 證據完整</th>
-              <th>claim recall</th>
+              <th title="claim recall">主張召回率</th>
               <th>頁命中</th>
               <th className="num">檢索 p50</th>
               <th>相對 baseline（證據完整率差，百分點，95% CI）</th>
@@ -343,10 +344,10 @@ function Citation() {
             <tr>
               <th>組別</th>
               <th className="num">句數</th>
-              <th className="num">supported</th>
-              <th className="num">partial</th>
-              <th className="num">unsupported</th>
-              <th>模型標出（partial＋unsupported）</th>
+              <th className="num" title="supported">直接支持</th>
+              <th className="num" title="partial">部分支持</th>
+              <th className="num" title="unsupported">未直接寫出</th>
+              <th>模型標出（部分＋未直接寫出）</th>
               <th>字詞核對標出</th>
             </tr>
           </thead>
@@ -445,11 +446,9 @@ class Section extends Component<{ children: React.ReactNode }, { error?: Error }
 export function EvalPage() {
   return (
     <>
-      <h1>評估儀表板</h1>
-      <p className="muted small">
-        只讀 repo 內 <code>examples/ipas/eval/</code> 的已版控彙總，不含題目與教材原文。各評估的方法、樣本與限制以
-        docs/evaluation.md 與 docs/retrieval-experiments.md 為準；樣本小或標註為暫定的結果不能當作品質門檻。
-      </p>
+      <PageHeader eyebrow="評估與分析" title="評估研究"
+        description={<>各次評估的完整數字與判讀紀錄。資料來自 repo 內 <code>examples/ipas/eval/</code> 的已版控彙總，
+          方法、樣本與限制以 docs/evaluation.md 與 docs/retrieval-experiments.md 為準；樣本小或標為暫定的結果不能當作品質門檻。</>} />
       <Section>
         <Heldout />
       </Section>

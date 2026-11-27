@@ -8,12 +8,20 @@ const PAGES: [string, string, ((page: Page) => Promise<void>)?][] = [
     await page.locator('a[aria-label^="查看文件詳細"]').first().click();
     await expect(page.getByRole("heading", { name: "版本與索引" })).toBeVisible();
   }],
-  ["檢索除錯（選取片段）", "/#/kb/syn/search?q=" + encodeURIComponent("資料隱私與雜訊") + "&k=8", async (page) => {
+  ["檢索除錯（對照表＋選取片段＋說明）", "/#/kb/syn/search?q=" + encodeURIComponent("資料隱私與雜訊") + "&k=8", async (page) => {
+    await page.locator(".compare-select").nth(1).click();
+    await expect(page.locator(".compare-row.sel")).toBeVisible();
+    await page.getByText("索引與 RRF 詳細資訊").click();
+    await page.getByRole("button", { name: "名次標示說明" }).click();
+  }],
+  ["檢索除錯（三欄＋選取片段）", "/#/kb/syn/search?q=" + encodeURIComponent("資料隱私與雜訊") + "&k=8", async (page) => {
+    await page.getByRole("tab", { name: "三欄" }).click();
     await page.locator(".ranked-select").nth(1).click();
     await expect(page.locator(".ranked li.sel").first()).toBeVisible();
     await page.locator(".ranked-select").nth(2).hover();
   }],
   ["檢索除錯（選取多欄共有的片段）", "/#/kb/syn/search?q=" + encodeURIComponent("資料隱私與雜訊") + "&k=8", async (page) => {
+    await page.getByRole("tab", { name: "三欄" }).click();
     await page.locator('section.branch[data-branch="fused"] .ranked-select').first().click();
     await expect(page.locator(".ranked li.sel:not(.only)").first()).toBeVisible();
   }],

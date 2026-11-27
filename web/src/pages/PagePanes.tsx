@@ -126,7 +126,10 @@ export function PagePanes({
               </Suspense>
             </>
           ) : (
-            <p className="notice">本機沒有與索引 SHA-256 相符的 PDF。已索引的文字與片段仍可查閱。</p>
+            <div className="notice">
+              <p><strong>找不到這份教材的 PDF 檔。</strong>右側仍可查看已索引的頁面文字與片段。</p>
+              <details className="small"><summary>為什麼？</summary>本機沒有與索引記錄的 SHA-256 相符的 PDF；檔案不存在或版本不同時都不會顯示，以免標亮到錯誤的頁面。</details>
+            </div>
           )}
         </section>
         <section className="right">
@@ -145,7 +148,8 @@ export function PagePanes({
               <ol className="chunks">
                 {chunks.map((c) => {
                   const description = <>
-                    <span className="mono">{c.id}</span>{" "}
+                    <span className="chunk-option-text">{c.text}</span>
+                    <span className="mono small">{c.id}</span>{" "}
                     <span className="small muted">
                       {c.range ? ` [${c.range.start}, ${c.range.end})` : " 無範圍"}
                       {c.overlap_prev && ` 重疊 [${c.overlap_prev.start}, ${c.overlap_prev.end})`}
@@ -156,7 +160,7 @@ export function PagePanes({
                     )}
                   </>;
                   return <li key={c.id} className={c.id === selected ? "active" : ""}>
-                    {onSelect ? <button type="button" aria-pressed={c.id === selected} onClick={() => onSelect(c.id)}>{description}</button> : description}
+                    {onSelect ? <button type="button" className="chunk-option" aria-pressed={c.id === selected} onClick={() => onSelect(c.id)}>{description}</button> : description}
                   </li>
                 })}
               </ol>

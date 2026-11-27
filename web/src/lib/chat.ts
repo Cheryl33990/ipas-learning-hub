@@ -156,3 +156,51 @@ export function generationOf(final: FinalEvent): Generation {
     sources: Array.isArray(g.sources) ? g.sources : [],
   };
 }
+
+// ---- 回答品質的畫面判讀（UI/UX 審查 C01、C02）----
+// 只整理畫面怎麼呈現後端已有的核對結果，不改變任何判定：
+// 執行成功 ≠ 回答正確；有引用 ≠ 引用支持該句；字詞核對與模型核對結論相反時標成「不一致」，不替任何一方下結論。
+
+/** 一句回答在畫面上的核對歸類。claim=false 的句子（例如「答案：C」）沒有核對也沒有警告，不列入計數。 */
+export type SegmentReview = "passed" | "conflict" | "review" | "unverified";
+
+export function reviewSegment(segment: Segment): SegmentReview | null {
+  const check = segment.check;
+  const warnings = segment.warnings ?? [];
+  if (!check) return warnings.length ? "unverified" : null;
+  const verdict = check.support?.verdict;
+  const modelDoubts = verdict === "partial" || verdict === "unsupported";
+  if ((check.flagged && verdict === "supported") || (!check.flagged && modelDoubts)) return "conflict";
+  if (check.flagged || modelDoubts) return "review";
+  if (verdict !== "supported" || warnings.length) return verdict === "supported" ? "review" : "unverified";
+  return "passed";
+}
+
+export interface CitationSummary {
+  passed: number;
+  conflict: number;
+  review: number;
+  unverified: number;
+}
+
+export function citationSummary(segments: Segment[]): CitationSummary {
+  const out: CitationSummary = { passed: 0, conflict: 0, review: 0, unverified: 0 };
+  for (const segment of segments) {
+    const kind = reviewSegment(segment);
+    if (kind) out[kind] += 1;
+  }
+  return out;
+}
+
+/**
+ * 回答狀態列的色調：只有後端判定有依據、且每一句都通過兩種核對時才是 success；
+ * 有需確認或不一致的句子時是 warning（即使後端判定有依據）；只有未核對句時是 info；依據不足一律 warning。
+ */
+export function answerTone(status: FinalEvent["status"], summary: CitationSummary): "success" | "warning" | "info" {
+  if (status !== "supported") return "warning";
+  if (summary.conflict || summary.review) return "warning";
+  if (summary.unverified) return "info";
+  return "success";
+}
+
+export const CONFLICT_NOTE = "驗證結果不一致，需進一步確認";

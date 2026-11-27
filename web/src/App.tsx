@@ -11,6 +11,7 @@ import { SearchPage } from "./pages/SearchPage";
 import { ErrorBox } from "./pages/parts";
 
 import { WorkspaceShell } from "./WorkspaceShell";
+import { CopyableIdentifier, PageHeader, Skeleton } from "./ui";
 import { EvaluationWorkspace } from "./pages/EvaluationWorkspace";
 
 function currentRoute(): Route {
@@ -42,17 +43,17 @@ function ChunkRedirect({ kb, chunk, citation }: { kb: string; chunk: string; cit
   if (detail.state === "error") return <ErrorBox error={detail.error} />;
   if (detail.state === "ready" && !detail.data.page) {
     return <div className="document-workspace evidence-workspace">
-      <a className="document-back" href={citation ? formatRoute({ name: "chat" })
+      <a className="ui-back" href={citation ? formatRoute({ name: "chat" })
         : formatRoute({ name: "document", kb, doc: detail.data.chunk.doc })}>
         {citation ? "← 返回聊天" : "← 返回文件詳細"}
       </a>
-      <header className="document-page-heading"><h1>證據工作區</h1><p className="mono">{chunk}</p></header>
+      <PageHeader title="證據工作區" description={<CopyableIdentifier full value={chunk} label="片段 ID" />} />
       {citation && <EvidenceCitation citation={citation} selected={chunk} />}
       <p className="notice">此索引沒有記錄 PDF 實體頁序。仍可查看片段文字。</p>
       <section className="document-section"><h2>片段文字</h2><p className="plain-chunk">{detail.data.chunk.text}</p></section>
     </div>;
   }
-  return <p className="muted">查詢片段 {chunk}…</p>;
+  return <Skeleton label={`查詢片段 ${chunk}…`} />;
 }
 
 export function App() {
@@ -72,8 +73,9 @@ export function App() {
     (route.name === "page" && evidenceOrigin.kb === route.kb && evidenceOrigin.doc === route.doc)
     || (route.name === "chunk" && evidenceOrigin.kb === route.kb && evidenceOrigin.citation.source.id === route.chunk)
   ) ? evidenceOrigin.citation : undefined;
-  // 檢索除錯的連結：優先用目前頁面的知識庫，否則用服務載入的第一個
-  const searchKb = "kb" in route ? route.kb : kbs.state === "ready" ? (kbs.data.knowledge_bases[0]?.kb ?? "ipas") : "ipas";
+  // 檢索除錯的連結：優先用目前頁面的知識庫；否則用有向量的知識庫（才能比較三種方法，審查 S11），再退回第一個
+  const loaded = kbs.state === "ready" ? kbs.data.knowledge_bases : [];
+  const searchKb = "kb" in route ? route.kb : (loaded.find(kb => kb.embedding) ?? loaded[0])?.kb ?? "ipas";
   const previous = useRef(route.name);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 既有寫法：來源改變時重設本地狀態；改成 key 重掛載另案評估
@@ -105,8 +107,8 @@ export function App() {
     {(route.name === "evaluation" || route.name === "eval")
       && <EvaluationWorkspace key={route.name} dataset={route.dataset} compare={route.name === "eval"} />}
     {route.name === "research" && <>
-      <a href={formatRoute({ name: "eval", dataset: route.dataset })}>← 返回實驗比較</a>
-      <EvalPage />
+      <a className="ui-back" href={formatRoute({ name: "eval", dataset: route.dataset })}>← 返回實驗比較</a>
+      <div className="research-workspace"><EvalPage /></div>
     </>}
     {route.name === "search" && <SearchPage kb={route.kb} q={route.q} k={route.k} />}
     {route.name === "page" && <PageViewer key={formatRoute({ name: "document", kb: route.kb, doc: route.doc })}

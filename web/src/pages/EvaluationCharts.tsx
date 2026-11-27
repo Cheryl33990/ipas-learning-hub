@@ -72,7 +72,7 @@ export function Outcomes({ data }: { data: Evaluation }) {
   const selectedLabel = outcomes.find(([id]) => id === selected)?.[1];
   return <Section title="回答結果分布" note="點選類別查看各方法的題數">
     <div className="outcome-legend" data-fit>
-      {outcomes.map(([id, label]) => <button type="button" key={id} data-action={"filter-" + id} aria-pressed={selected === id}
+      {outcomes.map(([id, label]) => <button type="button" className="outcome-filter" key={id} data-action={"filter-" + id} aria-pressed={selected === id}
         onClick={() => setSelected(selected === id ? null : id)}>
         <span className={"swatch outcome-" + id} aria-hidden="true" />{label}
       </button>)}

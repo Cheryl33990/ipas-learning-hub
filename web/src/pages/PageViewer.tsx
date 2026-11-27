@@ -4,6 +4,7 @@ import { formatRoute } from "../lib/route";
 import type { Citation } from "./CitationChecks";
 import { PagePanes } from "./PagePanes";
 import { ChunkJump, ErrorBox } from "./parts";
+import { Accordion, Alert, Button, PageHeader, Skeleton } from "../ui";
 
 function PageNav({ page, info, go }: { page: number; info?: DocumentInfo; go: (page: number) => void }) {
   const [value, setValue] = useState(String(page));
@@ -12,9 +13,9 @@ function PageNav({ page, info, go }: { page: number; info?: DocumentInfo; go: (p
   const last = info?.last_pdf_page ?? undefined;
   return (
     <div className="nav">
-      <button disabled={page <= 1} onClick={() => go(page - 1)}>
+      <Button disabled={page <= 1} onClick={() => go(page - 1)}>
         ← 上一頁
-      </button>
+      </Button>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -22,14 +23,14 @@ function PageNav({ page, info, go }: { page: number; info?: DocumentInfo; go: (p
           if (Number.isSafeInteger(n) && n >= 1) go(n);
         }}
       >
-        <label>
+        <label className="page-nav-field">
           PDF 實體頁序 <input className="page-input" inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} />
         </label>
         {last && <span className="muted">（已索引到第 {last} 頁）</span>}
       </form>
-      <button disabled={last !== undefined && page >= last} onClick={() => go(page + 1)}>
+      <Button disabled={last !== undefined && page >= last} onClick={() => go(page + 1)}>
         下一頁 →
-      </button>
+      </Button>
     </div>
   );
 }
@@ -54,14 +55,14 @@ function EvidencePage({ kb, doc, page, chunk, citation, info, href, onSelect }: 
   );
   const chunks = view.state === "ready" ? view.data.chunks : [];
   const selected = chunk && chunks.some((c) => c.id === chunk) ? chunk : chunks[0]?.id;
-  if (view.state === "loading") return <p role="status" className="muted">載入第 {page} 頁…</p>;
+  if (view.state === "loading") return <Skeleton label={`載入第 ${page} 頁…`} lines={5} />;
   if (view.state === "error") return <ErrorBox error={view.error}>
     {info?.last_pdf_page && view.error.status === 404 && page > info.last_pdf_page && <>
       {" "}<a href={href(info.last_pdf_page)}>到最後一頁（第 {info.last_pdf_page} 頁）</a>
     </>}
   </ErrorBox>;
   return <>
-    {chunk && selected !== chunk && <p className="notice">此頁找不到指定的片段 <code>{chunk}</code>。</p>}
+    {chunk && selected !== chunk && <Alert tone="warning">此頁找不到指定的片段 <code>{chunk}</code>。</Alert>}
     <PagePanes page={view.data} selected={selected} onSelect={onSelect} citation={citation} />
   </>;
 }
@@ -74,19 +75,16 @@ export function PageViewer({ kb, doc, page, chunk, returnPage, citation }: Props
 
   return (
     <div className="document-workspace evidence-workspace">
-      <a className="document-back" href={citation ? formatRoute({ name: "chat" })
+      <a className="ui-back" href={citation ? formatRoute({ name: "chat" })
         : formatRoute({ name: "document", kb, doc, selectedPage: returnPage })}>
         {citation ? "← 返回聊天" : "← 返回文件詳細"}
       </a>
-      <header className="document-page-heading">
-        <p className="document-eyebrow">知識庫 / {kb}</p>
-        <h1>證據工作區</h1>
-        <p className="muted">{info?.name ?? doc}{info && <> · 版本 {info.version}</>}</p>
-      </header>
+      <PageHeader eyebrow={`知識庫 / ${kb}`} title="證據工作區"
+        description={<>{info?.name ?? doc}{info && <> · 版本 {info.version}</>}</>} />
       <PageNav page={page} info={info} go={go} />
       <EvidencePage key={page} kb={kb} doc={doc} page={page} chunk={chunk} citation={citation} info={info}
         href={href} onSelect={id => go(page, id)} />
-      <ChunkJump kb={kb} />
+      <Accordion summary="依片段 ID 開啟"><ChunkJump kb={kb} /></Accordion>
     </div>
   );
 }

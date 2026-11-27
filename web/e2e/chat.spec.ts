@@ -74,6 +74,10 @@ test("mis-cited sentence: keeps the answer and gives the lexical reason with ⚠
   const { turn } = await finish(page, "mis-cited-sentence", "完成");
   await expect(turn.locator(".segment.flagged")).toHaveCount(1);
   await expect(turn.locator(".segment.flagged .segment-warning")).toHaveText(["⚠ 引用可能不支持此句：引用片段中找不到：fine-tuning"]);
+  // 執行完成、後端判定有依據，但字詞核對與模型核對結論相反：不得顯示綠色（審查 C01、C02）
+  await expect(turn.locator(".answer .status.supported")).toHaveAttribute("data-tone", "warning");
+  await expect(turn.locator(".segment-conflict")).toHaveText("驗證結果不一致，需進一步確認");
+  await expect(turn.locator(".answer-quality")).toContainText("1 句驗證不一致");
 });
 
 test("out of scope: insufficient basis without calling the model", async ({ page }) => {
