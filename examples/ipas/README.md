@@ -11,6 +11,20 @@
 | [profile.json](profile.json) | 助理角色「iPAS 備考輔助」、文件名稱「官方學習指引」、規則「不要聲稱找到實際命題出處」 | 全文 |
 | [sample/notes.json](sample/notes.json) | 作者自寫的 iPAS 主題短筆記，供離線示範 | 全文；不是官方教材的內容或摘錄 |
 
+## 評估資料 `eval/`
+
+都不含題目與教材原文，方法與解讀見 [回答評估](../../docs/evaluation.md) 與 [檢索實驗](../../docs/retrieval-experiments.md)。
+
+| 檔案 | 用途 | 狀態 |
+|---|---|---|
+| `heldout.json` | 保留題來源清單（`exam_eval` 讀取） | 現行 |
+| `heldout-summary-2026-11-18.json` | 243 題與修正後 248 題的回答準確率、信賴區間與延遲 | 現行，儀表板讀取 |
+| `refusal-review*.json`、`reasoning-review-*.json`、`citation-verify-*.json` | 拒答原因、理由與引用人工判讀、引用核對器測試 | 現行，儀表板讀取 |
+| `retrieval-plan*.json` | 切塊與 embedding 實驗的配置 | 現行，`retrieval_eval` 讀取 |
+| `retrieval-testset-v1-2026-11-19.json`、`answer-testset-v1-2026-11-19.json` | 凍結測試集的唯一一次結果（檢索層、回答層） | 現行，儀表板讀取 |
+| `retrieval-evidence-v2-2026-11-19.json` | 開發集證據標註重評 | 現行，儀表板讀取 |
+| `retrieval-pilot-2026-11-18.json`、`retrieval-evidence-2026-11-19.json` | 第一輪試跑與 v1 重評 | 歷史：參考頁漏列，排名已作廢，保留作對照 |
+
 ## 兩種跑法
 
 **一分鐘離線示範**（不需 GPU、網路或教材）：

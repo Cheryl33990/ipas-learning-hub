@@ -4,6 +4,13 @@ English | [繁體中文](README.zh-TW.md)
 
 A local RAG pipeline that retrieves evidence from PDFs, checks citation IDs against the retrieved evidence, and links PDF citations to the source page. The bundled example uses Taiwan's **iPAS AI Application Planner** certification materials. You can use your own text-based PDFs by changing the source configuration and domain profile.
 
+**Highlights**
+
+- **Citations are checked by code:** a citation ID that is not in this question's retrieved chunks triggers one repair; if it still fails, the answer is refused. A local model also checks each sentence against its cited chunk and flags ⚠.
+- **Retrieval chosen by data:** on 248 official exam questions, BM25 + vector fused with RRF scores 87.9%, 5.65 points above BM25 (95% CI +2.42 to +9.68).
+- **Traceable data:** PDF SHA-256, errata and embedding revision are recorded in the index; index IDs are content hashes, and a tampered index is refused.
+- **Full-stack observability:** a FastAPI + React workspace compares the three retrieval methods side by side, shows the evidence behind each sentence and opens the PDF page; CI includes Playwright in Chromium and Firefox.
+
 > [docs/EVIDENCE.md](docs/EVIDENCE.md) maps project claims to code and tests.
 >
 > **Language note:** this README is in English. The detailed documents under [docs/](docs/README.md) (setup, architecture, evaluation, evidence) are in Traditional Chinese, as are the prompts, answers and program messages, because the source material is Chinese. Code identifiers, `.env.example` and CI are in English.
@@ -33,7 +40,7 @@ These problems keep coming up when you use an LLM to study course material:
 | The model answers despite having little evidence | An empty evidence set returns an insufficient-evidence response without calling the model. Dense retrieval can still return weak candidates, and supported answers can retain uncited sentences with a warning. See [the refusal trial](docs/evaluation.md#凍結測試集的回答層試跑2026-11-19). |
 | After a revision or erratum, nobody knows which version an answer used | The PDF's SHA-256, errata and embedding revision are recorded; index IDs are content hashes, and a tampered index is refused at load time |
 | Every new domain means rewriting prompts and code | Shared evidence rules are fixed; the assistant role and domain rules live in a profile file |
-| "A vector database must be more accurate" | BM25 stays as the baseline and vector results are fused with RRF. On 243 exam questions, including three pipeline trial questions, hybrid scored 5.35 percentage points higher than BM25. Excluding the three trial questions gives a 5.4-point difference. The vector-only comparison has a confidence interval that includes zero. After the question-parsing fix, the 248-question supplement (the web UI default) gives 5.65 points; see [Evaluation and limitations](#evaluation-and-limitations) for how the two sets differ. |
+| "A vector database must be more accurate" | BM25 stays as the baseline and vector results are fused with RRF. On 248 questions hybrid is 5.65 points above BM25 with a confidence interval that excludes zero; the interval for vector-only vs. BM25 includes zero. See [Evaluation and limitations](#evaluation-and-limitations). |
 
 ## Quick start
 
@@ -153,17 +160,22 @@ Licenses and sources for each item are in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTI
 
 ## Evaluation and limitations
 
-The evaluation scored answers against the official key for 243 iPAS questions from five papers. Three questions were also used in a pipeline trial that led to a citation ID repair change.
+Answers were scored against the official key for 248 iPAS questions from five papers (local Qwen3-VL-8B, single run):
 
-| Retrieval | Accuracy | Insufficient evidence (refused) | Retrieval p50 | End-to-end generation p50 |
-|---|---|---|---|---|
-| BM25 | 81.9% | 37 | 21 ms | 6.8 s |
-| Vector | 84.0% | 24 | 245 ms | 7.1 s |
-| Hybrid (default) | **87.2%** | 22 | 242 ms | 7.1 s |
+| Retrieval | Accuracy | vs. BM25 (paired bootstrap 95% CI) |
+|---|---|---|
+| BM25 | 82.3% | — |
+| Vector | 83.5% | interval includes 0 |
+| Hybrid (default) | **87.9%** | +5.65 pp (+2.42 to +9.68) |
 
-Hybrid is 5.35 percentage points above BM25, with a paired per-question bootstrap 95% confidence interval of +1.65 to +9.05; the interval for vector vs. BM25 includes 0. A question-parsing bug was found afterwards (5 questions had been merged into the previous one, and question-group context was attached to the wrong question); after fixing it and rerunning the 23 affected questions, the total is 248 questions: hybrid 87.9%, vector 83.5%, BM25 82.3%, with hybrid 5.65 points above BM25 (+2.42 to +9.68). This compares chosen options only. Separately, 20 questions were randomly sampled from those hybrid answered correctly and reviewed by hand: the reasoning was correct in 20, and the citations fully supported the answer in 18 and partially in 2 (they cited a page on a related topic that did not directly state the sentence). The sample is small, it was reviewed by the author, and it uses a single model and a single run. Questions, criteria, failure analysis and how to rerun are in the [evaluation doc](docs/evaluation.md#保留題評估2026-11-18) (Chinese).
+Hybrid retrieval p50 is about 242 ms (BM25: 21 ms); end-to-end generation p50 is about 7 s. Of 20 randomly sampled correct hybrid answers reviewed by hand, the reasoning was correct in all 20, and the citations fully supported 18 and partially supported 2. The original 243-question run (before a question-parsing fix), latency and refusal details, failure analysis and how to rerun are in the [evaluation doc](docs/evaluation.md#保留題評估2026-11-18) (Chinese).
 
-This is a working local prototype for PDFs with extractable text. Chat handles one turn at a time. The `/v1` stream used by AnythingLLM still sends the whole text only after the answer has been checked (it sends SSE keep-alive comments while generating), so text does not appear word by word there; incremental drafts are only available from `/api/chat`, are not citation-checked, and are superseded by the final event. The web UI (document overview, PDF / chunk view, chat, retrieval debug, evaluation dashboard) is started separately with `npm run dev` and is not yet served by the backend. Chat history lives only in the browser tab, and "stop" does not cancel the model call on the backend. Knowledge-base routing selects the documents to search. Multi-user access controls, answer quality on new documents, and complete installation on a clean machine are outside current verification. See the [evaluation and limitations](docs/evaluation.md) (Chinese).
+**Current limitations**
+
+- PDFs with extractable text only; single-turn chat; no multi-user access control.
+- The `/v1` stream used by AnythingLLM sends the full text only after citation checking; incremental drafts come only from `/api/chat` and are superseded by its `final` event.
+- The web UI is started separately with `npm run dev` and is not yet served by the backend; "stop" does not cancel the backend model call.
+- The hand-reviewed sample is small and was reviewed by the author; answer quality on new documents and installation on a clean machine are not yet verified.
 
 ## Design principles
 
@@ -180,12 +192,11 @@ This is a working local prototype for PDFs with extractable text. Chat handles o
 ```text
 src/ipas_hub/       Generic pipeline: retrieval, RAG, profiles, fetch, CLI, chat and observability API server, offline demo
 web/                Web UI (Vite + React + TypeScript) and the OpenAPI schema (openapi.json)
-web/prototypes/     Design prototype kept as history; not built or tested, the real app is web/src/
 examples/ipas/      iPAS example: source config, profile, author-written demo notes, eval sets
 config/             Knowledge-base routing for the chat endpoint
 tests/              Unit tests on synthetic data, HTTP routing tests, optional pgvector integration tests
 docs/               Architecture, environment, setup, custom data, evaluation, evidence map and status (Chinese)
-docs/internal/      Development history, past validation and AI-collaboration records (not required reading, Chinese)
+docs/internal/      Current status, scope and ADR for maintainers (full development history is in git, Chinese)
 ```
 
 ## Verification and data safety

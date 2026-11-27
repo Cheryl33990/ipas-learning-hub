@@ -1,6 +1,6 @@
 # 系統架構
 
-切塊與 embedding 選型、檢索細節及其驗證缺口，另見 [RAG 面試導覽](interview.md)。
+切塊與 embedding 選型、檢索細節及其驗證缺口，另見 [設計決策與取捨](interview.md)。
 
 這是一套以 iPAS 備考起步、可替換文字型 PDF 的本機 RAG。React 工作台支援評估、檢索除錯、文件管理、聊天與證據追溯。後端負責文件處理、版本化索引、混合檢索、引用檢查與知識庫路由，生成模型由本機 vLLM 提供。
 
@@ -33,7 +33,7 @@ flowchart TD
 
 ### HTTP 服務（FastAPI）
 
-`cli serve` 啟動同一個 FastAPI app（uvicorn，只綁 127.0.0.1，不記錄存取紀錄），分成三組路徑。決策與取捨見 [ADR-001](internal/project/decisions/ADR-001-fastapi-and-vite-react.md)，介面細節見 [可觀測性 API 設計](internal/project/design/observability-api.md)。
+`cli serve` 啟動同一個 FastAPI app（uvicorn，只綁 127.0.0.1，不記錄存取紀錄），分成三組路徑。決策與取捨見 [ADR-001](internal/project/decisions/ADR-001-fastapi-and-vite-react.md)，介面細節見 [可觀測性 API 設計](https://github.com/Cheryl33990/ipas-learning-hub/blob/3ffbe99/docs/internal/project/design/observability-api.md)。
 
 | 路徑 | 用途 | 契約 |
 |---|---|---|
@@ -50,7 +50,7 @@ flowchart TD
 
 ### 網頁介面（`web/`）
 
-Vite＋React＋TypeScript 工作台以 hash 路由保留文件、頁面、片段、搜尋、聊天及評估的既有入口。開發時由 Vite（127.0.0.1:5173）將 `/api` 和 `/files` 轉給 serve。型別由 openapi-typescript 從 `web/openapi.json` 產生，CI 會重新產生並比對。[工作台設計](internal/project/design/rag_observability_blue_workspace.md)
+Vite＋React＋TypeScript 工作台以 hash 路由保留文件、頁面、片段、搜尋、聊天及評估的既有入口。開發時由 Vite（127.0.0.1:5173）將 `/api` 和 `/files` 轉給 serve。型別由 openapi-typescript 從 `web/openapi.json` 產生，CI 會重新產生並比對。[工作台設計](https://github.com/Cheryl33990/ipas-learning-hub/blob/3ffbe99/docs/internal/project/design/rag_observability_blue_workspace.md)
 
 | 畫面 | 內容 |
 |---|---|
