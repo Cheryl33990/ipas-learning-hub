@@ -1,19 +1,20 @@
 import { Checks, type Citation, type OpenCitationEvidence } from "./CitationChecks";
 import { ChunkInspector } from "./ChunkInspector";
+import { CopyableIdentifier } from "../ui";
 
 export function CitationPanel({ kb, citation, onOpenEvidence }: {
   kb?: string;
   citation?: Citation;
   onOpenEvidence?: OpenCitationEvidence;
 }) {
-  if (!citation) return <p className="muted">點回答中的 [教材N]／[外部N] 查看來源、核對結果與 PDF 原頁。</p>;
+  if (!citation) return <p className="muted">點回答中的 [教材N]／[外部N]，這裡會顯示來源、逐句核對結果與 PDF 原頁。</p>;
   const { source, segments } = citation;
   return (
     <div className="citation">
       <h3>
         [{source.marker}] {source.label}
       </h3>
-      <p className="mono small">{source.id}</p>
+      <p className="small citation-id"><CopyableIdentifier value={source.id} label="片段 ID" /></p>
       <Checks segments={segments} />
       {source.source_type === "external" ? (
         <p>

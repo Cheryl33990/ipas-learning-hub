@@ -172,6 +172,7 @@ def ranked_hit(chunk: dict, rank: int, score: float | None = None) -> dict:
         "doc": chunk["source"],
         "page_label": chunk["page"],
         "pdf_page": chunk.get("pdf_page"),
+        "text": chunk["text"],
     }
 
 

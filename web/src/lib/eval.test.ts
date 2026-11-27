@@ -23,7 +23,7 @@ const POOL: Record<string, [number | null, number | null]> = {
   a: [1, 3], b: [2, 1], c: [3, null], d: [null, 2], e: [9, 12], f: [3, 8],
 };
 const r = (chunk_id: string, rank: number): Ranked => ({
-  rank, score: 1 / rank, chunk_id, doc: "s1", page_label: "1-1", pdf_page: 5,
+  rank, score: 1 / rank, chunk_id, doc: "s1", page_label: "1-1", pdf_page: 5, text: "",
   bm25_rank: POOL[chunk_id]![0], vector_rank: POOL[chunk_id]![1], bm25_matched: POOL[chunk_id]![0] !== null,
 });
 

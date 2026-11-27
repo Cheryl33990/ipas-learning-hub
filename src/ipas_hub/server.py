@@ -165,6 +165,7 @@ class RankedChunk(BaseModel):
     doc: str
     page_label: str
     pdf_page: int | None
+    text: str = Field(description="片段全文（與 /api/kb/{kb}/chunks/{chunk_id} 的 chunk.text 相同），供畫面預覽")
 
 
 class SearchHit(RankedChunk):
@@ -385,6 +386,7 @@ def ranked(view: KnowledgeView, pairs) -> list[RankedChunk]:
                 doc=c["source"],
                 page_label=c["page"],
                 pdf_page=c.get("pdf_page"),
+                text=c["text"],
             )
         )
     return out

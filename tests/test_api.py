@@ -334,6 +334,8 @@ def test_search_returns_three_branches_matching_search(api):
         assert [r["rank"] for r in body[branch]] == list(range(1, len(body[branch]) + 1))
         scores = [r["score"] for r in body[branch]]
         assert scores == sorted(scores, reverse=True)
+        # 畫面以片段全文做預覽（UI 審查 S06／D1）：與片段 API 的全文相同
+        assert [r["text"] for r in body[branch]] == [h["text"] for h in kb.search("差分隱私 雜訊", 4, method)]
     full = [[h["id"] for h in kb.search("差分隱私 雜訊", 20, method)] for method in ("bm25", "vector")]
     for r in body["fused"]:  # RRF 分數可由兩個分支（各取前 20）的名次手算
         expected = sum(1 / (60 + ranks.index(r["chunk_id"]) + 1) for ranks in full if r["chunk_id"] in ranks)
@@ -495,7 +497,15 @@ def test_chat_stream_sends_events_in_order_and_ends_with_final():
             "retrieval",
             {
                 "hits": [
-                    {"rank": 1, "score": None, "chunk_id": "s1:3-1:0", "doc": "s1", "page_label": "3-1", "pdf_page": 9}
+                    {
+                        "rank": 1,
+                        "score": None,
+                        "chunk_id": "s1:3-1:0",
+                        "doc": "s1",
+                        "page_label": "3-1",
+                        "pdf_page": 9,
+                        "text": "片段全文",
+                    }
                 ]
             },
         )
@@ -520,6 +530,7 @@ def test_chat_stream_sends_events_in_order_and_ends_with_final():
     assert status == 200 and ctype.startswith("text/event-stream")
     events = read_events(text)
     assert [e for e, _ in events] == ["retrieval", "draft", "draft", "checking", "final"]
+    assert events[0][1]["hits"][0]["text"] == "片段全文"  # 檢查器「檢索」分頁的預覽來源
     assert "".join(d["delta"] for e, d in events if e == "draft") == "第一句\n第二句"
     assert events[-1][1]["text"] == "狀態：有依據\n題目"
 

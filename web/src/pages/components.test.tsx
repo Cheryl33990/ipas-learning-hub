@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import { align, BRANCHES, type Ranked } from "../lib/align";
 import { applyEvent, failTurn, newTurn, stopTurn, type ChatEvent, type Segment, type Turn } from "../lib/chat";
 import { TurnView } from "./ChatTurn";
-import { Column, DataVersion } from "./SearchColumns";
+import { Column, ComparisonTable, comparisonRows, DataVersion } from "./SearchColumns";
+import { CopyableIdentifier } from "../ui";
 
 const noop = () => undefined;
 const html = (turn: Turn) => renderToStaticMarkup(<TurnView turn={turn} onCite={noop} onInspect={noop} />);
@@ -93,19 +94,48 @@ describe("chat turn rendering", () => {
     expect(out.match(/⚠/g)).toHaveLength(5); // 正常的句子沒有 ⚠
     expect(out).not.toContain("引用核對有疑慮");
   });
+
+  it("never shows a green answer when a cited sentence is in doubt (UI/UX 審查 C01)", () => {
+    const check = (extra: object) => ({ missing_terms: [], question_terms: [], overlap: 0.5, flagged: false, reasons: [], ...extra });
+    // mis-cited-sentence：後端判定有依據，但唯一一句被字詞核對標記、模型核對卻說支持
+    const doubtful = html(run([finalEvent([
+      sentence("RAG 透過 fine-tuning 降低幻覺。", { check: check({ flagged: true, reasons: ["引用片段中找不到：fine-tuning"], support: { verdict: "supported", note: "" } }) }),
+    ])]));
+    expect(doubtful).toContain('class="status supported" data-tone="warning"');
+    expect(doubtful).toContain("有依據（只用教材）"); // 後端的判定文字原樣保留
+    expect(doubtful).toContain("1 句驗證不一致");
+    expect(doubtful).toContain("後端判定有依據，但有 1 句引用需要再確認");
+    expect(doubtful).not.toContain('data-tone="success"');
+    const clean = html(run([finalEvent([sentence("正常的句子。", { check: check({ support: { verdict: "supported", note: "" } }) })])]));
+    expect(clean).toContain('class="status supported" data-tone="success"');
+    expect(clean).toContain("1 句通過");
+    // 執行狀態「完成」是中性色，不是綠色
+    expect(clean).toMatch(/class="ui-badge ui-tone-neutral stage final"[^>]*>完成</);
+  });
+
+  it("says the lexical and model checks disagree without picking a side (UI/UX 審查 C02)", () => {
+    const check = (extra: object) => ({ missing_terms: [], question_terms: [], overlap: 0.5, flagged: false, reasons: [], ...extra });
+    const out = html(run([finalEvent([
+      sentence("字詞標記、模型支持。", { check: check({ flagged: true, reasons: ["找不到某詞"], support: { verdict: "supported", note: "" } }) }),
+      sentence("字詞沒標記、模型不支持。", { check: check({ support: { verdict: "unsupported", note: "" } }) }),
+      sentence("兩者都有疑慮。", { check: check({ flagged: true, reasons: ["找不到某詞"], support: { verdict: "unsupported", note: "" } }) }),
+    ])]));
+    expect(out.match(/驗證結果不一致，需進一步確認/g)).toHaveLength(2);
+    expect(out).toContain("2 句驗證不一致 · 1 句需確認");
+  });
 });
 
 // ---- 檢索除錯頁 ----
 
 const hit = (chunk_id: string, rank: number, bm25_rank: number | null, vector_rank: number | null, bm25_matched = bm25_rank !== null): Ranked =>
-  ({ rank, score: 1 / (60 + rank), chunk_id, doc: "s1", page_label: "1-1", pdf_page: 1, bm25_rank, vector_rank, bm25_matched });
+  ({ rank, score: 1 / (60 + rank), chunk_id, doc: "s1", page_label: "1-1", pdf_page: 1, text: `片段 ${chunk_id} 的內容`, bm25_rank, vector_rank, bm25_matched });
 const RESULT = {
   bm25: [hit("a", 1, 1, null), hit("b", 2, 2, 8), hit("c", 3, 3, 4)],
   // d：BM25 分數為 0；f：BM25 有分數但名次在前 20 之外
   vector: [hit("d", 1, null, 1), hit("e", 2, 12, 2), hit("c", 3, 3, 4), hit("f", 4, null, 5, true)],
   fused: [hit("c", 1, 3, 4), hit("b", 2, 2, 8), hit("e", 3, 12, 2)],
 };
-const ids = (out: string) => [...out.matchAll(/ranked-select"[^>]*>([^<]+)</g)].map((m) => m[1]);
+const ids = (out: string) => [...out.matchAll(/class="ranked-select" data-chunk-id="([^"]+)"/g)].map((m) => m[1]);
 
 describe("retrieval debug columns", () => {
   const aligned = align(RESULT);
@@ -143,5 +173,42 @@ describe("retrieval debug columns", () => {
     expect(out).toContain("本次檢索的資料版本");
     const bm25Only = renderToStaticMarkup(<DataVersion fromSearch={false} version={{ index_id: id, method: "bm25", embedding: null }} />);
     expect(bm25Only).toContain("此索引沒有向量");
+  });
+});
+
+describe("retrieval comparison table (UI/UX 審查 S06–S08)", () => {
+  const aligned = align(RESULT);
+  const out = renderToStaticMarkup(<ComparisonTable rows={comparisonRows(aligned)} k={3} pool={20} vectorAvailable
+    onSelect={noop} docNames={new Map([["s1", "合成教材"]])} />);
+  const rowOf = (id: string) => out.split("<li").find((li) => li.includes(`data-chunk-id="${id}"`))!;
+
+  it("lists the union of all three top-k lists, RRF order first", () => {
+    expect([...out.matchAll(/<li class="compare-row" data-chunk-id="([^"]+)"/g)].map((m) => m[1])).toEqual(["c", "b", "e", "a", "d", "f"]);
+  });
+
+  it("shows document name, page and content before the chunk id", () => {
+    const row = rowOf("a");
+    expect(row.indexOf("合成教材 · 頁碼 1-1")).toBeLessThan(row.indexOf("片段 a 的內容"));
+    expect(row.indexOf("片段 a 的內容")).toBeLessThan(row.indexOf(">a<"));
+  });
+
+  it("separates out-of-top-k, out-of-pool and BM25 no-match, and labels every score with its scale", () => {
+    expect(rowOf("b")).toContain("前 3 名外"); // 向量 #8：沒進前 3，但在候選池
+    expect(rowOf("b")).toContain("候選池 #8");
+    expect(rowOf("a")).toContain("前 20 名外"); // 不在向量候選池
+    expect(rowOf("d")).toContain("未命中（0 分）");
+    expect(rowOf("f")).not.toContain("未命中");
+    for (const scale of ["BM25</span>", "cos</span>", "RRF</span>"]) expect(out).toContain(`score-scale">${scale}`);
+  });
+});
+
+describe("CopyableIdentifier", () => {
+  it("keeps the full value available while showing a shortened one", () => {
+    const id = "d6feb1f02420613cb66934e3e751ff4f09236a39d55dd1314ead9f68742ca142";
+    const out = renderToStaticMarkup(<CopyableIdentifier value={id} label="索引 ID" />);
+    expect(out).toContain(`title="${id}"`);
+    expect(out).toContain(`<span class="sr-only">${id}</span>`);
+    expect(out).toContain("d6feb1f0…42ca142".replace("42ca142", "2ca142"));
+    expect(out).toContain('aria-label="複製索引 ID"');
   });
 });

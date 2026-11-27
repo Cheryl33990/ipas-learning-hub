@@ -1,4 +1,5 @@
-import type { Segment, Source } from "../lib/chat";
+import { CONFLICT_NOTE, reviewSegment, type Segment, type Source } from "../lib/chat";
+import { Badge, CopyableIdentifier } from "../ui";
 import type { ChunkDetail } from "../api/client";
 
 const VERDICT: Record<string, string> = {
@@ -21,14 +22,15 @@ export function EvidenceCitation({ citation, selected }: { citation: Citation; s
   return <section className="document-section evidence-citation" aria-label="引用判定">
     <div>
       <h2>原引用</h2>
-      <p>[{citation.source.marker}] <code>{citation.source.id}</code></p>
+      <p>[{citation.source.marker}] {citation.source.label}</p>
+      <p className="small"><CopyableIdentifier value={citation.source.id} label="片段 ID" /></p>
       {hasCitationCheck ? <Checks segments={citation.segments} /> : <p>未核對</p>}
       {citation.segments.some(segment => segment.citations.length > 1) &&
         <p className="small muted">核對以原回答句為單位，可能涵蓋同一句的其他引用。</p>}
     </div>
     <div aria-live="polite">
       <h2>目前檢視片段</h2>
-      <p><code>{selected ?? "此頁沒有片段"}</code></p>
+      <p>{selected ? <CopyableIdentifier value={selected} label="片段 ID" /> : "此頁沒有片段"}</p>
       {selected && <p>{selected === citation.source.id && hasCitationCheck ? "判定見原引用" : "未核對"}</p>}
     </div>
   </section>;
@@ -62,6 +64,9 @@ export function Checks({ segments }: { segments: Segment[] }) {
             </ul>
           ) : (
             <p className="small muted">此引用句未核對。</p>
+          )}
+          {reviewSegment(s) === "conflict" && (
+            <p className="check-conflict"><Badge tone="warning" icon="conflict">{CONFLICT_NOTE}</Badge></p>
           )}
           {(s.warnings ?? []).map((w) => (
             <p key={w} className="small warn">

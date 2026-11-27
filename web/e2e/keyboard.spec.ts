@@ -16,7 +16,8 @@ async function tabThrough(page: Page) {
     document.querySelectorAll("[data-kb-key]").forEach((el) => el.removeAttribute("data-kb-key"));
     let i = 0;
     for (const el of document.querySelectorAll<HTMLElement>(
-      'a[href], button:not(:disabled), select:not(:disabled), textarea:not(:disabled), input:not(:disabled), summary, [tabindex]:not([tabindex="-1"])',
+      // 未選取的分頁（role=tab、tabindex=-1）依 ARIA tabs 慣例用方向鍵到達，不在 Tab 順序內；方向鍵另有測試
+      'a[href], button:not(:disabled):not([role="tab"][tabindex="-1"]), select:not(:disabled), textarea:not(:disabled), input:not(:disabled), summary, [tabindex]:not([tabindex="-1"])',
     )) {
       // checkVisibility 會排除收合的 details 內容（content-visibility: hidden）與 display: none
       if (el.checkVisibility() && el.getBoundingClientRect().width > 0 && !el.closest("[hidden],[inert]")) el.dataset.kbKey = String(i++);
@@ -98,6 +99,14 @@ test("chat: choose a model, ask with Ctrl+Enter and open a citation without a mo
   await page.keyboard.press("Enter");
   await expect(page.locator("#chat-inspector-heading")).toBeFocused();
   await expect(page.locator(".citations")).toContainText("引用片段中找不到：fine-tuning");
+  // 證據檢查器的分頁是 tabs：方向鍵切換（審查 C07）
+  await page.getByRole("tab", { name: "引用" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "檢索" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tabpanel")).toContainText("頁碼");
+  await page.keyboard.press("End");
+  await expect(page.getByRole("tab", { name: "執行" })).toBeFocused();
+  await expect(page.getByRole("tabpanel")).toContainText("不代表回答正確");
 });
 
 test("chat: stop a streaming answer from the keyboard", async ({ page }) => {
@@ -114,13 +123,18 @@ test("chat: stop a streaming answer from the keyboard", async ({ page }) => {
 
 test("retrieval debug: select a chunk with the keyboard; focus highlights it in every column", async ({ page }) => {
   await page.goto("/#/kb/syn/search?q=" + encodeURIComponent("資料隱私與雜訊") + "&k=8");
+  // 檢視方式是 tabs：方向鍵切到「三欄」
+  await page.getByRole("tab", { name: "對照表" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "三欄" })).toBeFocused();
+  await expect(page.getByRole("tab", { name: "三欄" })).toHaveAttribute("aria-selected", "true");
   const fused = page.locator('section.branch[data-branch="fused"] .ranked-select').first();
-  const id = (await fused.textContent())!;
+  const id = (await fused.getAttribute("data-chunk-id"))!;
   await fused.focus();
-  await expect(page.locator("li.hover .ranked-select", { hasText: id }).first()).toBeVisible();
+  await expect(page.locator(`li.hover .ranked-select[data-chunk-id="${id}"]`).first()).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(fused).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("heading", { name: id, level: 2 })).toBeVisible();
+  await expect(page.locator(".inspector")).toContainText(id);
 });
 
 test("page view: chunks selectable by clicking highlighted text are also selectable from the keyboard", async ({ page }) => {

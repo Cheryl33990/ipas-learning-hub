@@ -366,6 +366,11 @@ export interface components {
             /** Pdf Page */
             pdf_page: number | null;
             /**
+             * Text
+             * @description 片段全文（與 /api/kb/{kb}/chunks/{chunk_id} 的 chunk.text 相同），供畫面預覽
+             */
+            text: string;
+            /**
              * Bm25 Rank
              * @description 在 BM25 分支的名次；只計 RRF 納入融合的前 rrf_pool 名，不在其中為 null（對 RRF 沒有貢獻）
              */
@@ -421,6 +426,11 @@ export interface components {
             page_label: string;
             /** Pdf Page */
             pdf_page: number | null;
+            /**
+             * Text
+             * @description 片段全文（與 /api/kb/{kb}/chunks/{chunk_id} 的 chunk.text 相同），供畫面預覽
+             */
+            text: string;
         };
         /** RetrievalEvent */
         RetrievalEvent: {

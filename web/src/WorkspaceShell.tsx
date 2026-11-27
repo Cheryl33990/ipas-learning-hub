@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { DEFAULT_K, formatRoute, type Route } from "./lib/route";
+import { Button, IconButton } from "./ui";
 
 const iconPaths = {
   book: "M3 5h5a4 4 0 0 1 4 4v11a5 5 0 0 0-4-2H3z M21 5h-5a4 4 0 0 0-4 4v11a5 5 0 0 1 4-2h5z",
@@ -20,12 +21,13 @@ function Icon({ name }: { name: keyof typeof iconPaths }) {
 
 const themeKey = "ipas-workspace-theme";
 
+/** 使用者選過就沿用；沒選過時跟隨系統的淺色／深色設定（審查 G08）。 */
 function readTheme(): "light" | "dark" {
   try {
-    return localStorage.getItem(themeKey) === "dark" ? "dark" : "light";
-  } catch {
-    return "light";
-  }
+    const saved = localStorage.getItem(themeKey);
+    if (saved === "dark" || saved === "light") return saved;
+  } catch { /* 沒有儲存空間時改看系統設定 */ }
+  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
 export function WorkspaceShell({ route, searchKb, children, evidenceFromChat = false }: {
@@ -33,13 +35,15 @@ export function WorkspaceShell({ route, searchKb, children, evidenceFromChat = f
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [theme, setTheme] = useState(readTheme);
+  const [chosen, setChosen] = useState(false);
   const dataset = "dataset" in route ? route.dataset : undefined;
   const dark = theme === "dark";
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    try { localStorage.setItem(themeKey, theme); } catch { /* The theme still works without storage. */ }
-  }, [theme]);
+    // 只在使用者按過切換鈕後才記住，否則之後系統改成深色時仍會跟隨
+    if (chosen) try { localStorage.setItem(themeKey, theme); } catch { /* The theme still works without storage. */ }
+  }, [theme, chosen]);
 
   const groups = [
     { title: "評估與分析", links: [
@@ -78,19 +82,18 @@ export function WorkspaceShell({ route, searchKb, children, evidenceFromChat = f
           })}
         </div>)}
       </nav>
-      <button className="workspace-collapse" aria-controls="workspace-nav" aria-expanded={!collapsed}
-        type="button" aria-label={collapsed ? "展開側欄" : "收合側欄"} onClick={() => setCollapsed(value => !value)}>
+      <Button size="sm" className="workspace-collapse" aria-controls="workspace-nav" aria-expanded={!collapsed}
+        aria-label={collapsed ? "展開側欄" : "收合側欄"} onClick={() => setCollapsed(value => !value)}>
         <Icon name="panel" /><span>收合側欄</span>
-      </button>
+      </Button>
     </aside>
     <div className="workspace-body">
       <header className="workspace-toolbar">
         <span>RAG 工作台</span>
         <div className="workspace-theme">
-          <span aria-live="polite">目前為{dark ? "暗色" : "淺色"}</span>
-          <button type="button" onClick={() => setTheme(dark ? "light" : "dark")}>
-            <Icon name={dark ? "sun" : "moon"} />切換為{dark ? "淺色" : "暗色"}
-          </button>
+          <span className="sr-only" aria-live="polite">目前為{dark ? "暗色" : "淺色"}</span>
+          <IconButton size="sm" label={`切換為${dark ? "淺色" : "暗色"}`} icon={<Icon name={dark ? "sun" : "moon"} />}
+            onClick={() => { setChosen(true); setTheme(dark ? "light" : "dark"); }} />
         </div>
       </header>
       <main id="workspace-main" tabIndex={-1}>{children}</main>

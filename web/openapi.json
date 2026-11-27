@@ -1051,6 +1051,11 @@
             ],
             "title": "Pdf Page"
           },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "片段全文（與 /api/kb/{kb}/chunks/{chunk_id} 的 chunk.text 相同），供畫面預覽"
+          },
           "bm25_rank": {
             "anyOf": [
               {
@@ -1089,6 +1094,7 @@
           "doc",
           "page_label",
           "pdf_page",
+          "text",
           "bm25_rank",
           "vector_rank",
           "bm25_matched"
@@ -1197,6 +1203,11 @@
               }
             ],
             "title": "Pdf Page"
+          },
+          "text": {
+            "description": "片段全文（與 /api/kb/{kb}/chunks/{chunk_id} 的 chunk.text 相同），供畫面預覽",
+            "title": "Text",
+            "type": "string"
           }
         },
         "required": [
@@ -1205,7 +1216,8 @@
           "chunk_id",
           "doc",
           "page_label",
-          "pdf_page"
+          "pdf_page",
+          "text"
         ],
         "title": "RankedChunk",
         "type": "object"

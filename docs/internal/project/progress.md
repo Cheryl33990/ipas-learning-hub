@@ -6,6 +6,22 @@ updated: 2026-11-27
 
 # 進度與接手
 
+目前階段與前進判斷（2026-11-27，全站 UI/UX 審查與 Design System 實作）：使用者指示以 UI/UX 設計與前端角色審查 RAG 工作台。步驟 1–7 完成後，使用者回覆「Use recommendations」，確認 D1～D6 全部採用建議，接著完成步驟 8–12。分支 `feat/web-ui-design-system`（基於 `main` = `b0eea75`），**尚未提交**。
+
+- 文件：[UI/UX 審查與改善方案](design/ui-ux-audit-2026-11-27.md) 第 1～9 節是 Audit（共 44 項）、Design System、資訊架構、計畫與 AC；第 11 節是實作摘要、測試結果、逐項 AC 結果與剩餘問題。[Phase 1.6 藍色工作台](design/rag_observability_blue_workspace.md) 已加註：圓角與字級改依新文件（D2）。
+- 程式：
+  - API 加法變更：搜尋結果與聊天檢索事件多了片段全文 `text`（D1）。
+  - 新增 `web/src/ui/`（token、16 個共用元件）。
+  - 全部頁面改用共用元件；檢索除錯預設改為對照表（D3）；評估總覽與比較分工（D4）；回答模式仍只顯示結果（D5）。
+  - 沒有新增依賴。
+- P0 已修：分數一律帶量尺（S07）；聊天回答有疑慮的句子時不顯示綠色，並分開執行、依據、引用核對三項（C01）；字詞核對與模型核對結論相反時顯示「驗證結果不一致，需進一步確認」（C02）。
+- 證據：
+  - ruff、OpenAPI、typecheck、lint、build 通過。
+  - pytest 235 passed、8 skipped；Vitest 53 passed（原 43）；Playwright Chromium＋Firefox 150 passed（原 138）。
+  - before／after 各 39 張截圖放在 Git 忽略的 `data/review/ui-audit-2026-11-27/`，console error 皆 0。
+- 未達條件：評估研究頁「每區塊一句結論」未做（結論文字需作者確認）；跟隨系統主題、剪貼簿、檢索與文件 API 錯誤狀態沒有自動測試；真實索引、PDF、Safari、實機、螢幕閱讀器未測。實作者與審查者是同一個 AI 工具。
+- 下一個動作：使用者檢視 before／after 與 diff，決定是否提交、開 PR。
+
 目前階段與前進判斷（2026-11-27，面試用文件同步）：使用者請 AI 評估專案成熟度、README 是否放 RAG 可視化、貢獻與矛盾，並指示修正。分支 `docs/sync-status-and-readme-screens`，尚未提交。
 
 - 現況：PR #41～#52 都已合併，`main` = `524b2ab`。下方 11-26、11-27 各段原寫「尚未提交」，已補註合併的 PR。

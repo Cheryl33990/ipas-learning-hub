@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyEvent, failTurn, generationOf, newTurn, stopTurn, type ChatEvent, type Turn } from "./chat";
+import { answerTone, applyEvent, citationSummary, failTurn, generationOf, newTurn, reviewSegment, stopTurn, type ChatEvent, type Segment, type Turn } from "./chat";
 import { SseParser } from "./sse";
 
 describe("SseParser", () => {
@@ -89,5 +89,38 @@ describe("chat turn", () => {
     expect(g.segments).toEqual([]);
     expect(g.sources).toEqual([]);
     expect(g.status).toBe("supported");
+  });
+});
+
+describe("answer quality is shown separately from execution (UI/UX 審查 C01、C02)", () => {
+  const seg = (check: Segment["check"], warnings: string[] = []): Segment => ({ text: "句子", citations: ["c1"], markers: ["教材1"], check, warnings });
+  const check = (flagged: boolean, verdict?: "supported" | "partial" | "unsupported" | "unverified") => ({
+    missing_terms: [], question_terms: [], overlap: 0.5, flagged, reasons: flagged ? ["找不到某詞"] : [],
+    ...(verdict ? { support: { verdict, note: "" } } : {}),
+  });
+
+  it("classifies the four combinations of lexical and model checks", () => {
+    expect(reviewSegment(seg(check(false, "supported")))).toBe("passed");
+    expect(reviewSegment(seg(check(true, "supported")))).toBe("conflict"); // 字詞標記、模型說支持
+    expect(reviewSegment(seg(check(false, "unsupported")))).toBe("conflict"); // 字詞沒標記、模型說不支持
+    expect(reviewSegment(seg(check(false, "partial")))).toBe("conflict");
+    expect(reviewSegment(seg(check(true, "unsupported")))).toBe("review"); // 兩者都有疑慮
+    expect(reviewSegment(seg(check(true)))).toBe("review"); // 模型核對未執行，但字詞已標記
+    expect(reviewSegment(seg(check(false)))).toBe("unverified"); // 只有字詞核對通過，不算全部通過
+    expect(reviewSegment(seg(check(false, "unverified")))).toBe("unverified");
+    expect(reviewSegment(seg(check(false, "supported"), ["來源警告"]))).toBe("review");
+    expect(reviewSegment(seg(null, ["此句沒有引用，未經核對"]))).toBe("unverified");
+    expect(reviewSegment({ ...seg(null), citations: [], markers: [] })).toBeNull(); // 「答案：C」這類句子不計
+  });
+
+  it("only uses the success tone when every checked sentence passed both checks", () => {
+    const all = (...kinds: Segment[]) => citationSummary(kinds);
+    expect(answerTone("supported", all(seg(check(false, "supported"))))).toBe("success");
+    // mis-cited-sentence：後端判定有依據，但唯一一句被字詞核對標記 → 不得是綠色
+    expect(answerTone("supported", all(seg(check(true, "supported"))))).toBe("warning");
+    expect(answerTone("supported", all(seg(check(false, "supported")), seg(null, ["此句沒有引用，未經核對"])))).toBe("info");
+    expect(answerTone("insufficient", all())).toBe("warning");
+    expect(all(seg(check(true, "supported")), seg(check(false, "supported")), seg(check(true, "unsupported"))))
+      .toEqual({ passed: 1, conflict: 1, review: 1, unverified: 0 });
   });
 });
