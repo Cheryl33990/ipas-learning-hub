@@ -20,7 +20,8 @@ updated: 2026-11-27
   - pytest 235 passed、8 skipped；Vitest 53 passed（原 43）；Playwright Chromium＋Firefox 150 passed（原 138）。
   - before／after 各 39 張截圖放在 Git 忽略的 `data/review/ui-audit-2026-11-27/`，console error 皆 0。
 - 未達條件：評估研究頁「每區塊一句結論」未做（結論文字需作者確認）；跟隨系統主題、剪貼簿、檢索與文件 API 錯誤狀態沒有自動測試；真實索引、PDF、Safari、實機、螢幕閱讀器未測。實作者與審查者是同一個 AI 工具。
-- 下一個動作：使用者檢視 before／after 與 diff，決定是否提交、開 PR。
+- 後續（同日）：已提交並開 PR #54（`70b6402`）。使用者以真實 iPAS 索引實測（另開 8101 埠的新程式 serve，未動既有 8100），回報檢索頁知識庫選項「ipas · 初級科目 1 … 等 5 份」易誤讀，改為「ipas · 5 份文件」（`9dba691`）。README 中英文兩張網頁截圖改用新 UI 重拍（同樣是合成 fixture、Chromium 1440×900 淺色），圖片替代文字同步更新。
+- 下一個動作：使用者審查 PR #54，決定是否合併。
 
 目前階段與前進判斷（2026-11-27，面試用文件同步）：使用者請 AI 評估專案成熟度、README 是否放 RAG 可視化、貢獻與矛盾，並指示修正。分支 `docs/sync-status-and-readme-screens`，尚未提交。
 

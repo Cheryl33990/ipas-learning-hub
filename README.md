@@ -18,7 +18,7 @@ The project's own React workspace ([Web UI](#web-ui-rag-observability)):
 
 | Retrieval debugging: BM25, vector and RRF side by side, with each hit's rank in the other branch's candidate pool | Chat: a mis-cited sentence is flagged ⚠, and the evidence inspector shows the lexical and model checks |
 |---|---|
-| ![Retrieval debug page comparing the BM25, vector and RRF rankings for one question](docs/assets/web-retrieval-debug.png) | ![Chat page with a sentence flagged as possibly unsupported and the evidence inspector showing the source and checks](docs/assets/web-chat.png) |
+| ![Retrieval debug page: a comparison table with one row per chunk (document, page and text preview) and its BM25, vector and RRF rank side by side, each score labelled with its own scale](docs/assets/web-retrieval-debug.png) | ![Chat page: the answer shows execution, basis and citation checks separately; a sentence whose lexical and model checks disagree is marked in amber, and the evidence inspector shows the source and both checks](docs/assets/web-chat.png) |
 
 Both screenshots use the synthetic e2e index and the scripted stand-in model (`web/e2e/fixture_server.py`); they show interface behaviour, not answer quality. The UI text is in Chinese.
 
