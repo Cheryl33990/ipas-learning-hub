@@ -36,7 +36,7 @@ updated: 2026-11-27
 | 未自動測試的 UI 行為 | 跟隨系統主題、剪貼簿、檢索與文件 API 錯誤狀態；真實索引、Safari、實機、螢幕閱讀器未測 | 視需要補測 |
 | 評估數字在 README、interview、evaluation 重複 | 本輪 README 已只留主數字；evaluation 為主來源 | 之後改數字時只改 evaluation，再同步 README |
 | 教材再散布授權 | PDF 內無授權條款，僅散布網址與雜湊；未詢問主辦單位 | 作者決定是否詢問 |
-| 本機已合併分支、`docs/assets/demo.gif`（4.6MB） | 未清理 | 作者同意後處理 |
+| 本機與遠端已合併分支、`docs/assets/demo.gif` | 2026-11-27 已處理：GIF 由 4.6MB 壓到 0.89MB（原尺寸、128 色共用色盤、影格與時間不變）；已合併分支已刪除，未合併的 `docs/progress-next` 保留 | — |
 
 ## 本輪：面試導向整理（2026-11-27，分支 `docs/interview-cleanup`）
 
