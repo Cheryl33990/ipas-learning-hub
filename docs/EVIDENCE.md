@@ -1,12 +1,12 @@
 <!--
 title: 主張與證據對照
 status: in-review
-updated: 2026-11-18
+updated: 2026-11-27
 -->
 
 # 主張與證據對照
 
-專案主張對應的程式與測試。測試名稱都在 [tests/](../tests/)，可用 `uv run pytest -k <名稱>` 單獨執行。
+專案主張對應的程式與測試。Python 測試名稱都在 [tests/](../tests/)，可用 `uv run pytest -k <名稱>` 單獨執行；網頁介面的測試在 [web/src](../web/src/)（Vitest）與 [web/e2e](../web/e2e/)（Playwright），見「網頁介面」一節。
 
 ## 一句話
 
@@ -88,6 +88,24 @@ updated: 2026-11-18
 
 ¹ 需要 PostgreSQL＋pgvector。本機未設定 `PG_TEST_DSN` 時會略過；CI 以 pgvector service container 執行。
 
+## 網頁介面
+
+Vitest 測前端邏輯與元件（`cd web && npm test`）；Playwright 用 [合成 serve](../web/e2e/fixture_server.py)（demo 索引＋照情境腳本回覆的替身模型，走正式的串流與核對流程）在 Chromium 與 Firefox 跑真瀏覽器（`npm run test:e2e`）。兩者都在 CI 執行。
+
+| 主張 | 證據 |
+|---|---|
+| 草稿只標「未經檢查」，永不與「有依據」狀態同時出現；`final` 取代草稿，`retry`／錯誤丟棄草稿 | `components.test.tsx`「chat turn rendering」；`chat.spec.ts` 六種情境全程監看 DOM |
+| 回答句的 ⚠ 措辭與 `/v1` 相同，並顯示依據與修正次數 | `components.test.tsx`「marks each problem sentence with ⚠ and the same wording as /v1」；pytest 另鎖前後端措辭一致 |
+| 串流超過 40 秒沒有任何資料（含心跳）就以失敗結束；上游中途斷線回報「串流在完成前中斷」 | `api/chat.test.ts`；`chat.spec.ts`「upstream drop mid-stream」 |
+| SSE 不論怎麼切分都解析出相同事件 | `lib/chat.test.ts`「SseParser」 |
+| 檢索除錯頁三欄順序等於 API 回應，「僅 BM25／僅 向量」依 RRF 候選池（各分支前 20 名）判定，不只看前 k 名 | `eval.test.ts`「judges single-branch chunks by the RRF pool」、`components.test.tsx`「retrieval debug columns」；`search.spec.ts` |
+| 檢索結果顯示所用資料的索引 ID、embedding revision 與維度 | `components.test.tsx`「shows the full index id and embedding revision」；`search.spec.ts` |
+| PDF 文字層對位分精確／近似／無法對位，對不上時明寫而不猜 | `lib.test.ts`「pdfMatch」「segments」 |
+| 評估頁數字來自版控彙總檔，並與文件記載的 243／248 題結果一致；缺欄位時報錯而不是顯示 0 | `eval.test.ts`「eval data matches the documented results」 |
+| 鍵盤可操作所有控制項且焦點框可見；文字對比達 WCAG AA、非文字對比達 1.4.11（淺色與深色）；375 px 寬沒有橫向捲動 | `keyboard.spec.ts`、`contrast.spec.ts`、`mobile.spec.ts` |
+
+網頁測試同樣只用合成資料與替身模型；螢幕閱讀器、Safari／WebKit 與實機未測。
+
 ## 測試不證明什麼
 
 - **回答品質**：測試使用合成資料與替身模型，證明的是流程如何處理各種狀況，不是答對率。品質證據與限制見 [評估](evaluation.md)。
@@ -97,3 +115,5 @@ updated: 2026-11-18
 ## 執行驗證
 
 依[快速開始](../README.zh-TW.md#快速開始)安裝並跑離線示範。執行 `uv run --no-sync pytest` 可跑全部測試。未設定 `PG_TEST_DSN` 時會略過 pgvector 整合測試。
+
+網頁介面：在 `web/` 執行 `npm ci` 後，`npm test` 跑 Vitest；`npx playwright install chromium firefox` 後，`npm run test:e2e` 會自行啟動合成 serve 與 Vite 再跑 Playwright。

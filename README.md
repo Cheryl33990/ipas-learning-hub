@@ -14,6 +14,14 @@ A local RAG pipeline that retrieves evidence from PDFs, checks citation IDs agai
 
 Local vLLM (Qwen3-VL-8B) + an index of the five iPAS study guides + the iPAS profile, asked in AnythingLLM "What is the difference between differential privacy and homomorphic encryption?" (in Chinese). Each sentence is tagged [教材N] ("course material N"), and clicking a citation opens page 172 of the official study guide PDF. The wait for generation is sped up 4×; actual generation took about 16 seconds. The guide pages appear only to demonstrate citation linking; the guides themselves are not in this repo.
 
+The project's own React workspace ([Web UI](#web-ui-rag-observability)):
+
+| Retrieval debugging: BM25, vector and RRF side by side, with each hit's rank in the other branch's candidate pool | Chat: a mis-cited sentence is flagged ⚠, and the evidence inspector shows the lexical and model checks |
+|---|---|
+| ![Retrieval debug page comparing the BM25, vector and RRF rankings for one question](docs/assets/web-retrieval-debug.png) | ![Chat page with a sentence flagged as possibly unsupported and the evidence inspector showing the source and checks](docs/assets/web-chat.png) |
+
+Both screenshots use the synthetic e2e index and the scripted stand-in model (`web/e2e/fixture_server.py`); they show interface behaviour, not answer quality. The UI text is in Chinese.
+
 ## Why
 
 These problems keep coming up when you use an LLM to study course material:
@@ -25,7 +33,7 @@ These problems keep coming up when you use an LLM to study course material:
 | The model answers despite having little evidence | An empty evidence set returns an insufficient-evidence response without calling the model. Dense retrieval can still return weak candidates, and supported answers can retain uncited sentences with a warning. See [the refusal trial](docs/evaluation.md#凍結測試集的回答層試跑2026-11-19). |
 | After a revision or erratum, nobody knows which version an answer used | The PDF's SHA-256, errata and embedding revision are recorded; index IDs are content hashes, and a tampered index is refused at load time |
 | Every new domain means rewriting prompts and code | Shared evidence rules are fixed; the assistant role and domain rules live in a profile file |
-| "A vector database must be more accurate" | BM25 stays as the baseline and vector results are fused with RRF. On 243 exam questions, including three pipeline trial questions, hybrid scored 5.35 percentage points higher than BM25. Excluding the three trial questions gives a 5.4-point difference. The vector-only comparison has a confidence interval that includes zero. |
+| "A vector database must be more accurate" | BM25 stays as the baseline and vector results are fused with RRF. On 243 exam questions, including three pipeline trial questions, hybrid scored 5.35 percentage points higher than BM25. Excluding the three trial questions gives a 5.4-point difference. The vector-only comparison has a confidence interval that includes zero. After the question-parsing fix, the 248-question supplement (the web UI default) gives 5.65 points; see [Evaluation and limitations](#evaluation-and-limitations) for how the two sets differ. |
 
 ## Quick start
 
@@ -172,6 +180,7 @@ This is a working local prototype for PDFs with extractable text. Chat handles o
 ```text
 src/ipas_hub/       Generic pipeline: retrieval, RAG, profiles, fetch, CLI, chat and observability API server, offline demo
 web/                Web UI (Vite + React + TypeScript) and the OpenAPI schema (openapi.json)
+web/prototypes/     Design prototype kept as history; not built or tested, the real app is web/src/
 examples/ipas/      iPAS example: source config, profile, author-written demo notes, eval sets
 config/             Knowledge-base routing for the chat endpoint
 tests/              Unit tests on synthetic data, HTTP routing tests, optional pgvector integration tests
