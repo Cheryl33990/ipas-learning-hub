@@ -40,7 +40,7 @@
 .evaluation-workspace .outcome-no_choice { --category: var(--choice); }
 .evaluation-workspace .outcome-error { --category: var(--error); }
 .evaluation-workspace .outcome-row { min-height: 29px; display: grid; grid-template-columns: 55px minmax(0, 1fr) 48px; align-items: center; gap: 8px; }
-.evaluation-workspace .outcome-track { display: flex; overflow: hidden; height: 13px; background: var(--track); border-radius: 2px; }
+.evaluation-workspace .outcome-track { display: flex; gap: 2px; overflow: hidden; height: 13px; background: var(--track); border-radius: 2px; }
 .evaluation-workspace .outcome-track i { background: var(--category); }
 .evaluation-workspace .outcome-track .dim { opacity: .22; }
 .evaluation-workspace .outcome-value { text-align: right; font-weight: 680; white-space: nowrap; }
@@ -68,7 +68,7 @@
 .evaluation-workspace .count-row dt { color: var(--muted); font-size: 13px; }
 .evaluation-workspace .count-row dd { margin: 0; overflow-wrap: anywhere; }
 .evaluation-workspace .count-row dd { display: flex; align-items: center; gap: 7px; font-size: 17px; font-weight: 680; }
-.evaluation-workspace .count-row .paired-track { grid-column: 1 / -1; display: flex; height: 6px; overflow: hidden; border-radius: 2px; background: var(--track); }
+.evaluation-workspace .count-row .paired-track { grid-column: 1 / -1; display: flex; gap: 2px; height: 6px; overflow: hidden; border-radius: 2px; background: var(--track); }
 .evaluation-workspace .paired-track i.improvement { background: var(--positive-fill); }
 .evaluation-workspace .paired-track i.regression { background: var(--negative-fill); }
 .evaluation-workspace .count-row .improvement dd { color: var(--positive); }
@@ -76,8 +76,6 @@
 .evaluation-workspace .tradeoff { display: block; width: min(100%,420px); max-height: 171px; margin-inline: auto; }
 .evaluation-workspace .tradeoff text { fill: var(--muted); font: 10px system-ui, "Microsoft JhengHei", sans-serif; }
 .evaluation-workspace .tradeoff .grid-line { stroke: var(--line); }
-.evaluation-workspace .interval-svg.vector .range, .evaluation-workspace .interval-svg.vector .estimate { stroke: #316caf; }
-[data-theme="dark"] .evaluation-workspace .interval-svg.vector :is(.range,.estimate) { stroke: var(--vector); }
 .evaluation-workspace .tradeoff .plot-axis { fill: none; stroke: var(--line-strong); }
 .evaluation-workspace .tradeoff :is(circle,rect) { fill: var(--method); stroke: var(--text); stroke-width: .65; }
 .evaluation-workspace .tradeoff .point-label { fill: var(--text); font-size: 11px; font-weight: 700; }
