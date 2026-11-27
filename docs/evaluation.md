@@ -189,8 +189,8 @@ Chunking／embedding 的可重跑比較另見 [檢索實驗](retrieval-experimen
 
 | 證據 | 觀察 | 適用限制 |
 |---|---|---|
-| [探索二](internal/project/discovery/exploration-2-results.md) | 26 題 Top-5 頁碼命中：BM25 21、向量 24 | 舊單科探索，沒有混合比較；AI 判定的目標頁 |
-| [支持範圍 v2](internal/project/validation/2026-11-16-retrieval-support-v2.md) | 8 題前五含核心片段：BM25 5、向量 4、混合 6 | 凍結歷史結果、AI 待審標註；與原 v1 三種各 5／8 判準不同 |
+| [探索二](https://github.com/Cheryl33990/ipas-learning-hub/blob/3ffbe99/docs/internal/project/discovery/exploration-2-results.md) | 26 題 Top-5 頁碼命中：BM25 21、向量 24 | 舊單科探索，沒有混合比較；AI 判定的目標頁 |
+| [支持範圍 v2](https://github.com/Cheryl33990/ipas-learning-hub/blob/3ffbe99/docs/internal/project/validation/2026-11-16-retrieval-support-v2.md) | 8 題前五含核心片段：BM25 5、向量 4、混合 6 | 凍結歷史結果、AI 待審標註；與原 v1 三種各 5／8 判準不同 |
 | progress 第五十九筆 | 同 14 題、舊初級索引 a0ff519f…、web none：選項一致 10／14、10／14、11／14；檢索中位數 3.9、222、211 ms | 各方法各跑一次；理由未判；非五科／pgvector 大規模或冷啟動測試 |
 | progress 第六十四筆 | 五科索引，中級 6 題有 5 題引用中級教材、4 題選對、1 題選錯、1 題依據不足 | 沒有三方法對照，不能歸因於混合；單一梯次、單次 |
 | [保留題評估](#保留題評估2026-11-18) | 243 題官方答案比對：BM25 81.9%、向量 84.0%、混合 87.2%；混合對 BM25 +5.35 個百分點（95% CI +1.65 ~ +9.05） | 只比對選項；單一模型、單次 |

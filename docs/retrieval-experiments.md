@@ -146,7 +146,7 @@ updated: 2026-11-19
 | 跨段／跨頁 | 迴歸任務＋MAE 指標（初級無 MAE，需中級頁） | 多個需求必須全部滿足 |
 | 無答案 | 教材 2025 版之後的新主題 | `expected: []`，另測拒答，不計入 Recall 分母 |
 
-2026-11-19 作者同意先準備新測試集，配置草案見[新測試集 v1 規劃](internal/project/design/retrieval-test-set-v1.md)：30 組（術語 6、改寫 6、中英混合 5、長情境 5、跨段 4、無答案 4），題目由作者撰寫，並排除 8 題開發集的概念。規模先以每型至少數組、總計約 30 組為起點，這是工作量估計，不是統計門檻；樣本小時報逐題改善／退步與成對差異區間，不只報平均。標註流程：AI 依全庫關鍵詞與候選池起草 → 作者判讀「直接／部分／不支持／不確定」與需求組合 → 另存 `human-reviewed` 版本並附 `review_record`。測試題由作者或非開發者撰寫較佳；AI 撰寫的題目要註明，避免同一 AI 同時出題、標註與調參。
+2026-11-19 作者同意先準備新測試集，配置草案見[新測試集 v1 規劃](https://github.com/Cheryl33990/ipas-learning-hub/blob/3ffbe99/docs/internal/project/design/retrieval-test-set-v1.md)：30 組（術語 6、改寫 6、中英混合 5、長情境 5、跨段 4、無答案 4），題目由作者撰寫，並排除 8 題開發集的概念。規模先以每型至少數組、總計約 30 組為起點，這是工作量估計，不是統計門檻；樣本小時報逐題改善／退步與成對差異區間，不只報平均。標註流程：AI 依全庫關鍵詞與候選池起草 → 作者判讀「直接／部分／不支持／不確定」與需求組合 → 另存 `human-reviewed` 版本並附 `review_record`。測試題由作者或非開發者撰寫較佳；AI 撰寫的題目要註明，避免同一 AI 同時出題、標註與調參。
 
 ## 6．什麼時候才應改正式設定？
 
@@ -268,7 +268,7 @@ updated: 2026-11-19
 
 ## 新測試集 v1：第一次且唯一一次執行（2026-11-19）
 
-規劃見[新測試集 v1](internal/project/design/retrieval-test-set-v1.md)。30 題（可回答 26：術語 6、改寫 6、中英混合 5、長情境 5、跨段 4；無答案 4），排除 8 題開發集概念。題目由 Codex 起草、作者審閱修訂；證據由 Claude Code 依答案要點與全庫關鍵詞起草（未執行任何檢索方案），作者逐項確認 17 個單一直接支持的需求並接受其餘判讀。題目、證據、候選方案與 evaluator 在執行前凍結並記雜湊（cases `0c30eabb…`、plan `b13e6694…`、evaluator `35cacc0b…`）。沿用 11-18 文件向量；指紋 `83f6f091…`。無原文摘要：[retrieval-testset-v1-2026-11-19.json](../examples/ipas/eval/retrieval-testset-v1-2026-11-19.json)。
+規劃見[新測試集 v1](https://github.com/Cheryl33990/ipas-learning-hub/blob/3ffbe99/docs/internal/project/design/retrieval-test-set-v1.md)。30 題（可回答 26：術語 6、改寫 6、中英混合 5、長情境 5、跨段 4；無答案 4），排除 8 題開發集概念。題目由 Codex 起草、作者審閱修訂；證據由 Claude Code 依答案要點與全庫關鍵詞起草（未執行任何檢索方案），作者逐項確認 17 個單一直接支持的需求並接受其餘判讀。題目、證據、候選方案與 evaluator 在執行前凍結並記雜湊（cases `0c30eabb…`、plan `b13e6694…`、evaluator `35cacc0b…`）。沿用 11-18 文件向量；指紋 `83f6f091…`。無原文摘要：[retrieval-testset-v1-2026-11-19.json](../examples/ipas/eval/retrieval-testset-v1-2026-11-19.json)。
 
 26 題可回答題中「所有需求都被取回原文覆蓋」的題數（成對比較以現行設定為基準，區間為 26 題 bootstrap 95%）：
 

@@ -4,7 +4,7 @@ status: approved
 updated: 2026-11-25
 owner: 使用者（決策）；AI 協助起草
 tags: [decision]
-related: [../brief.md, ../design/observability-api.md, ../progress.md]
+related: [../brief.md, ../progress.md]
 -->
 
 # ADR-001：後端改用 FastAPI，前端選 Vite＋React，串流草稿走新端點
@@ -99,6 +99,6 @@ related: [../brief.md, ../design/observability-api.md, ../progress.md]
 ## References（參考資料）
 
 - [brief：全端化範圍（2026-11-25）](../brief.md)
-- [可觀測性 API 設計與測法](../design/observability-api.md)
+- [可觀測性 API 設計與測法](https://github.com/Cheryl33990/ipas-learning-hub/blob/3ffbe99/docs/internal/project/design/observability-api.md)
 - [server.py](../../../../src/ipas_hub/server.py)、[rag.py](../../../../src/ipas_hub/rag.py)、[llm.py](../../../../src/ipas_hub/llm.py)
 - WHATWG HTML Living Standard「Server-sent events」：以冒號開頭的行是註解，接收端要忽略。

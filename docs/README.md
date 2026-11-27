@@ -14,8 +14,8 @@
 | 如何測切塊、比較 embedding，以及如何解讀結果 | [檢索實驗](retrieval-experiments.md) |
 | 如何量答對、拒答與引用支持度 | [回答評估](evaluation.md) |
 | 程式行為有哪些測試與證據 | [主張與證據對照](EVIDENCE.md) |
-| RAG 設計問答與 Claude Code／Codex 協作案例 | [面試導覽](interview.md) |
+| 切塊、embedding、檢索與 AI 協作的設計取捨 | [設計決策與取捨](interview.md) |
 | 使用哪些第三方成果及授權邊界 | [工具、模型與資料授權](../THIRD_PARTY_NOTICES.md) |
 | 哪些資料不進版控、資料會流向哪裡 | [資料與安全政策](../SECURITY.md) |
 
-[維護與歷史紀錄](internal/README.md) 收錄開發歷程、歷史驗證與協作紀錄。
+[維護紀錄](internal/README.md) 收錄目前進度、範圍與 ADR。
