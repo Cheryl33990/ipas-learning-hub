@@ -1,5 +1,5 @@
 import { formatPp, loadHeldoutVersion, type HeldoutVersion } from "../lib/evalData";
-import { formatRoute, type EvaluationDataset } from "../lib/route";
+import { DEFAULT_EVALUATION_DATASET, EVALUATION_DATASETS, formatRoute, type EvaluationDataset } from "../lib/route";
 import { Accuracy, Intervals, Latency, Outcomes, PairedCounts, Tradeoff } from "./EvaluationCharts";
 import "./evaluation.css";
 import { buttonClass, CopyableIdentifier } from "../ui";
@@ -11,7 +11,7 @@ function Methodology({ data }: { data: HeldoutVersion }) {
       <div className="fact"><dt>評估日</dt><dd>{data.date}</dd></div>
       <div className="fact"><dt>判準</dt><dd>選項與官方答案一致</dd></div>
       <div className="fact"><dt>估計方法</dt><dd>按題成對 bootstrap，2,000 次，seed 0</dd></div>
-      <div className="fact"><dt>版控彙總</dt><dd><code>examples/ipas/eval/heldout-summary-2026-11-18.json</code></dd></div>
+      <div className="fact"><dt>版控彙總</dt><dd><code>examples/ipas/eval/{data.summaryFile}</code></dd></div>
       <div className="fact"><dt>原始資料</dt><dd><code>{data.source}</code></dd></div>
       <div className="fact"><dt>原始資料 SHA-256</dt><dd><CopyableIdentifier value={data.sha} label="原始資料 SHA-256" /></dd></div>
       <div className="fact"><dt>模型與設定</dt><dd>{data.setup.llm.model} · k={data.setup.k} · temperature {data.setup.temperature} · {data.setup.web === "none" ? "外搜關閉" : `外搜 ${data.setup.web}`}</dd></div>
@@ -22,7 +22,13 @@ function Methodology({ data }: { data: HeldoutVersion }) {
   </details>;
 }
 
-export function EvaluationWorkspace({ dataset = "248", compare }: { dataset?: EvaluationDataset; compare: boolean }) {
+const datasetLabels: Record<EvaluationDataset, string> = {
+  "631": "擴充保留題 631 題",
+  "248": "修正後補充 248 題（歷史）",
+  "243": "原始 243 題（歷史）",
+};
+
+export function EvaluationWorkspace({ dataset = DEFAULT_EVALUATION_DATASET, compare }: { dataset?: EvaluationDataset; compare: boolean }) {
   const data = loadHeldoutVersion(dataset);
   const [low, high] = data.hybridComparison.accuracy_diff_ci95;
   // 分工（審查 E01）：總覽回答「混合檢索有沒有比較好、多有把握」；比較頁看各方法的結果組成、延遲與取捨
@@ -39,11 +45,10 @@ export function EvaluationWorkspace({ dataset = "248", compare }: { dataset?: Ev
         <label htmlFor="eval-dataset">評估版本</label>
         <select id="eval-dataset" value={dataset} aria-describedby="eval-version-note"
           onChange={event => {
-            const next = event.currentTarget.value === "243" ? "243" : "248";
+            const next = EVALUATION_DATASETS.find(d => d === event.currentTarget.value) ?? DEFAULT_EVALUATION_DATASET;
             window.location.hash = formatRoute({ name: compare ? "eval" : "evaluation", dataset: next });
           }}>
-          <option value="248">修正後補充 248 題</option>
-          <option value="243">原始 243 題</option>
+          {EVALUATION_DATASETS.map(d => <option key={d} value={d}>{datasetLabels[d]}</option>)}
         </select>
         <p id="eval-version-note">{data.description}</p>
       </div>

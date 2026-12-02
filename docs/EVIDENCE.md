@@ -101,7 +101,7 @@ Vitest 測前端邏輯與元件（`cd web && npm test`）；Playwright 用 [合�
 | 檢索除錯頁三欄順序等於 API 回應，「僅 BM25／僅 向量」依 RRF 候選池（各分支前 20 名）判定，不只看前 k 名 | `eval.test.ts`「judges single-branch chunks by the RRF pool」、`components.test.tsx`「retrieval debug columns」；`search.spec.ts` |
 | 檢索結果顯示所用資料的索引 ID、embedding revision 與維度 | `components.test.tsx`「shows the full index id and embedding revision」；`search.spec.ts` |
 | PDF 文字層對位分精確／近似／無法對位，對不上時明寫而不猜 | `lib.test.ts`「pdfMatch」「segments」 |
-| 評估頁數字來自版控彙總檔，並與文件記載的 243／248 題結果一致；缺欄位時報錯而不是顯示 0 | `eval.test.ts`「eval data matches the documented results」 |
+| 評估頁數字來自版控彙總檔，並與文件記載的 631／248／243 題結果一致；缺欄位時報錯而不是顯示 0 | `eval.test.ts`「eval data matches the documented results」 |
 | 鍵盤可操作所有控制項且焦點框可見；文字對比達 WCAG AA、非文字對比達 1.4.11（淺色與深色）；375 px 寬沒有橫向捲動 | `keyboard.spec.ts`、`contrast.spec.ts`、`mobile.spec.ts` |
 
 網頁測試同樣只用合成資料與替身模型；螢幕閱讀器、Safari／WebKit 與實機未測。

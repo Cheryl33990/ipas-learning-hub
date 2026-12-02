@@ -1,7 +1,9 @@
 // URL hash 路由：#/、#/chat、#/eval、#/kb/<kb>/docs/<doc>/pages/<pdf_page>[?chunk=<id>]、#/kb/<kb>/chunks/<id>、
 // #/kb/<kb>/search[?q=<問題>&k=<k>]、#/overview、#/eval/research、#/kb/<kb>/docs/<doc>
 
-export type EvaluationDataset = "243" | "248";
+export type EvaluationDataset = "243" | "248" | "631";
+export const EVALUATION_DATASETS: readonly EvaluationDataset[] = ["631", "248", "243"];
+export const DEFAULT_EVALUATION_DATASET: EvaluationDataset = "631";
 export type EvaluationView = "evaluation" | "eval" | "research";
 
 export type Route =
@@ -68,7 +70,8 @@ export function parseRoute(hash: string): Route {
     const view = (Object.keys(evaluationPaths) as EvaluationView[]).find(name => evaluationPaths[name] === decoded.join("/"));
     if (view) {
       const dataset = params.get("dataset");
-      return dataset === "243" || dataset === "248" ? { name: view, dataset } : { name: view };
+      const known = EVALUATION_DATASETS.find(d => d === dataset);
+      return known ? { name: view, dataset: known } : { name: view };
     }
     if (decoded.length === 6 && decoded[0] === "kb" && decoded[2] === "docs" && decoded[4] === "pages") {
       const page = physicalPage(decoded[5]);

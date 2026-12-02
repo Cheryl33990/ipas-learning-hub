@@ -17,8 +17,10 @@
 
 | 檔案 | 用途 | 狀態 |
 |---|---|---|
-| `heldout.json` | 保留題來源清單（`exam_eval` 讀取） | 現行 |
-| `heldout-summary-2026-11-18.json` | 243 題與修正後 248 題的回答準確率、信賴區間與延遲 | 現行，儀表板讀取 |
+| `heldout-631.json` | 631 題保留題來源清單與各卷排除題號（`exam_eval` 讀取） | 現行 |
+| `heldout-summary-2026-12-02.json` | 631 題的回答準確率、信賴區間與延遲 | 現行，儀表板預設讀取 |
+| `heldout.json` | 2026-11-18 的 5 卷保留題清單 | 歷史：漏剔 5 題開發時查過的題目，保留以便重現 |
+| `heldout-summary-2026-11-18.json` | 243 題與修正後 248 題的回答準確率、信賴區間與延遲 | 歷史，儀表板可切換 |
 | `refusal-review*.json`、`reasoning-review-*.json`、`citation-verify-*.json` | 拒答原因、理由與引用人工判讀、引用核對器測試 | 現行，儀表板讀取 |
 | `retrieval-plan*.json` | 切塊與 embedding 實驗的配置 | 現行，`retrieval_eval` 讀取 |
 | `retrieval-testset-v1-2026-11-19.json`、`answer-testset-v1-2026-11-19.json` | 凍結測試集的唯一一次結果（檢索層、回答層） | 現行，儀表板讀取 |

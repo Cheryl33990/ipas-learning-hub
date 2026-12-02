@@ -10,6 +10,7 @@ import {
   loadCitation,
   loadEvidence,
   loadHeldout,
+  loadHeldout631,
   loadReviews,
   loadTestset,
   type HeldoutRun,
@@ -141,9 +142,22 @@ function HeldoutTable({ run, title }: { run: HeldoutRun; title: string }) {
 
 function Heldout() {
   const h = loadHeldout();
+  const x = loadHeldout631();
   return (
     <section className="card">
       <h2>保留題評估：官方試題</h2>
+      <p className="small">{x.description}</p>
+      <Meta
+        items={[
+          ["日期", x.date],
+          ["模型", x.setup.llm.model],
+          ["索引", x.setup.index_id.slice(0, 12) + "…"],
+          ["prompt", x.setup.prompt_sha256.slice(0, 12) + "…"],
+          ["程式", x.setup.code_version.slice(0, 7)],
+        ]}
+      />
+      <HeldoutTable run={x.run} title={`擴充保留題 ${x.run.cases} 題（${x.date}，現行）`} />
+      <h3>歷史結果</h3>
       <p className="small">{h.description}</p>
       <Meta
         items={[
