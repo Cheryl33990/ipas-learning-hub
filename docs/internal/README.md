@@ -13,7 +13,7 @@
 
 ## 開發歷程封存
 
-2026-11-27 起，以下內容自 main 移除，完整保留在 commit [`3ffbe99`](https://github.com/Cheryl33990/ipas-learning-hub/tree/3ffbe99/docs/internal/project)（本機 tag `archive/dev-history-2026-11`）：
+2026-11-27 起，以下內容自 main 移除，完整保留在 commit [`3ffbe99`](https://github.com/Cheryl33990/ipas-learning-hub/tree/3ffbe99/docs/internal/project)（tag `archive/dev-history-2026-11`，已推送到 GitHub）：
 
 - `project/design/`：各輪技術設計、UI／UX 審查與驗收方法
 - `project/validation/`：歷史實驗、審查與驗證報告
