@@ -55,3 +55,4 @@ updated: 2026-11-27
 - 104 上傳版：docs/assets/ipas-evaluation-104.png，已驗證為 704 × 396。
 - 依使用者回饋調整 104 上傳版：完整原圖等比例縮放，左右補邊，保留頂部導覽列；尺寸仍為 704 × 396。
 - README「What it looks like」補上評估總覽截圖（docs/assets/web-evaluation-248.png，1440 寬原圖），註明讀取 examples/ipas/eval/ 的真實 248 題結果；原兩張合成資料截圖的說明改為「These two screenshots」。README.zh-TW.md 同步加入同一張圖與說明（「下方兩張截圖」）。數字已與 README 評估表（82.3%／87.9%／+5.65 pp）核對一致。
+- 合併：PR 57（https://github.com/Cheryl33990/ipas-learning-hub/pull/57）於 2026-12-02 以 merge commit 44e21ee 併入 main；必要檢查 test-and-container 通過後才合併，未使用 admin 繞過。來源分支 chore/compress-demo-gif 已刪除（遠端與本機）。未部署；README 顯示效果待作者在 GitHub 上目視確認。
