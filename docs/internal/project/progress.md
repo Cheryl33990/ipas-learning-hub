@@ -43,7 +43,7 @@ updated: 2026-12-02
 
 - 使用者指示：以面試官角度審查，並開分支整理開發留存。
 - 移除：`docs/internal/project/` 的 design、validation、discovery、explanations，以及 `web/prototypes/`。公開文件中指向它們的連結改為 `3ffbe99` 的 permalink；THIRD_PARTY_NOTICES 註明解析檔位置。
-- 精簡：本檔與 [brief](brief.md) 只留現況；README 中英文的「為什麼」與評估段改成單一主數字，限制改條列；[interview](../../interview.md) 改為作者口吻的設計取捨，移除 AI 自評段落。
+- 精簡：本檔與 [brief](brief.md) 只留現況；README 中英文的「為什麼」與評估段改成單一主數字，限制改條列；[interview](../../design-decisions.md)（現名 design-decisions.md） 改為作者口吻的設計取捨，移除 AI 自評段落。
 - 保留：`examples/ipas/eval/` 全部 JSON（儀表板與程式讀取；歷史檔在 examples README 標示）、ADR-001、勞基法案例、ai_setup。
 - 驗證：見本輪 commit 說明（pytest、前端 lint／typecheck／test、Markdown 連結檢查）。
 - 結果：以 [PR 55](https://github.com/Cheryl33990/ipas-learning-hub/pull/55) 合併；archive tag 已推送到遠端。
@@ -80,7 +80,7 @@ updated: 2026-12-02
 - 文件與資料變更：
   - 新增 `examples/ipas/eval/heldout-summary-2026-12-02.json`：由本機 summary.json 複製，記來源 SHA-256 與 composition（13 卷，243 題沿用、388 題新加入、69 題開發排除）。
   - [evaluation](../../evaluation.md) 新增 631 題段落（題目盤點、兩項更正、結果、分組區間、限制）；11-18 段落標為歷史，原文不改；「現在能支持哪些說法」與對外描述改用 631 題。
-  - 中英 README、[interview](../../interview.md)、architecture、EVIDENCE、[brief](brief.md)、examples README 改用 631 題，並保留 248／243 為歷史。
+  - 中英 README、[interview](../../design-decisions.md)（現名 design-decisions.md）、architecture、EVIDENCE、[brief](brief.md)、examples README 改用 631 題，並保留 248／243 為歷史。
   - 評估頁：資料集新增 `631` 並設為預設，248／243 標為歷史仍可切換；版控彙總檔名依版本顯示；研究頁先列 631 題，再列歷史結果。
   - 截圖：`docs/assets/web-evaluation-631.png`（1440×900，淺色，Vite＋Playwright 擷取）取代 `web-evaluation-248.png`（已刪除，git 歷史可取回）；`ipas-evaluation-104.png` 依原規格重做（704×396、補邊色與左邊界與舊版相同）。
 - 驗證（2026-12-02）：pytest 235 passed／8 skipped（Git Bash 下 pytest 暫存目錄無寫入權限，改 `--basetemp=data/test-tmp/pytest-631`）；Vitest 55 passed（新增 631 題數字與 composition 檢查，以及路由往返）；typecheck、ESLint、Ruff 通過；Playwright 150 passed（Chromium＋Firefox）；改動的 9 份 Markdown 相對連結與錨點 0 失效；`git diff --check` 通過。Vitest 在 Git Bash 下會因路徑大小寫載入兩份模組而全數失敗，PowerShell 正常，與本次改動無關。

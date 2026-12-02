@@ -14,7 +14,7 @@
 | 如何測切塊、比較 embedding，以及如何解讀結果 | [檢索實驗](retrieval-experiments.md) |
 | 如何量答對、拒答與引用支持度 | [回答評估](evaluation.md) |
 | 程式行為有哪些測試與證據 | [主張與證據對照](EVIDENCE.md) |
-| 切塊、embedding、檢索與 AI 協作的設計取捨 | [設計決策與取捨](interview.md) |
+| 切塊、embedding、檢索與 AI 協作的設計取捨 | [設計決策與取捨](design-decisions.md) |
 | 使用哪些第三方成果及授權邊界 | [工具、模型與資料授權](../THIRD_PARTY_NOTICES.md) |
 | 哪些資料不進版控、資料會流向哪裡 | [資料與安全政策](../SECURITY.md) |
 
