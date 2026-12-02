@@ -82,4 +82,6 @@ updated: 2026-11-27
   - 截圖：`docs/assets/web-evaluation-631.png`（1440×900，淺色，Vite＋Playwright 擷取）取代 `web-evaluation-248.png`（已刪除，git 歷史可取回）；`ipas-evaluation-104.png` 依原規格重做（704×396、補邊色與左邊界與舊版相同）。
 - 驗證（2026-12-02）：pytest 235 passed／8 skipped（Git Bash 下 pytest 暫存目錄無寫入權限，改 `--basetemp=data/test-tmp/pytest-631`）；Vitest 55 passed（新增 631 題數字與 composition 檢查，以及路由往返）；typecheck、ESLint、Ruff 通過；Playwright 150 passed（Chromium＋Firefox）；改動的 9 份 Markdown 相對連結與錨點 0 失效；`git diff --check` 通過。Vitest 在 Git Bash 下會因路徑大小寫載入兩份模組而全數失敗，PowerShell 正常，與本次改動無關。
 - 提交：作者同意後 commit `cb06c24`，push 並開 [PR 59](https://github.com/Cheryl33990/ipas-learning-hub/pull/59)。未合併、未部署。
-- 下一步：等 CI 通過後由作者審閱與合併；合併後在 GitHub 目視確認 README 截圖，並把履歷上的數字換成 631 題版本。
+- 合併：PR 59 於 2026-12-02 依作者指示以 merge commit `6313603` 併入 main。合併前 CI 的 e2e、test-and-container、web 三項都通過，PR 狀態為 CLEAN，沒有使用 admin 繞過。來源分支 `eval/heldout-631` 的遠端與本機都已刪除。透過 GitHub API 確認 main 的 README 指向 `web-evaluation-631.png`，且該檔存在。未部署。
+- 104 履歷圖移出版控（2026-12-02 作者指示：repo 不應放 104 用的圖）：`docs/assets/ipas-evaluation-104.png` 從版控刪除，檔案改放本機 `data/resume/ipas-evaluation-104.png`（`data/` 不進版控）。README 與公開文件都沒有引用這張圖。舊版本仍留在 git 歷史（`24b83c2`、`cb06c24`），要徹底清除需要改寫歷史並 force push，目前沒有做。
+- 下一步：作者在 GitHub 目視確認 README 截圖，並用 `data/resume/ipas-evaluation-104.png` 更新 104 履歷，數字改成 631 題版本。
