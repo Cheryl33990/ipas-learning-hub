@@ -1,17 +1,18 @@
 <!--
 title: 進度與接手
 status: draft
-updated: 2026-11-27
+updated: 2026-12-02
 -->
 
 # 進度與接手
 
-本檔只記**目前狀態與下一步**。2026-11-16～11-27 的逐筆工作紀錄（第一～七十三筆與 Phase 1.5～2 各段）已自 main 移除，完整保留在 [commit `3ffbe99` 的 progress.md](https://github.com/Cheryl33990/ipas-learning-hub/blob/3ffbe99/docs/internal/project/progress.md)，本機另有 tag `archive/dev-history-2026-11`。
+本檔只記**目前狀態與下一步**。2026-11-16～11-27 的逐筆工作紀錄（第一～七十三筆與 Phase 1.5～2 各段）已自 main 移除，完整保留在 [commit `3ffbe99` 的 progress.md](https://github.com/Cheryl33990/ipas-learning-hub/blob/3ffbe99/docs/internal/project/progress.md)，另有 tag `archive/dev-history-2026-11`（已推送到 GitHub）。
 
-## 目前狀態（2026-11-27）
+## 目前狀態（2026-12-02）
 
-- `main` = `3ffbe99`，PR #1～#54 均已合併。功能範圍見 [根 README](../../../README.zh-TW.md)，目標與範圍見 [brief](brief.md)。
-- 進行中：分支 `docs/interview-cleanup`，面試導向的 repo 整理（見下方「本輪」）。
+- `main` = `a12d28a`，PR #1～#60 均已合併。功能範圍見 [根 README](../../../README.zh-TW.md)，目標與範圍見 [brief](brief.md)。
+- 進行中：分支 `docs/consistency-fixes`，修正文件之間的矛盾（見文末「本輪」）。
+- 評估主數字：631 題（2026-12-02）；248／243 題為歷史結果。
 - 已交付：本機 RAG 管線（解析、勘誤、版本化索引、BM25＋向量＋RRF、引用核對與修正、逐句支持度檢查、維基補充、知識庫路由）、OpenAI 相容 `/v1`、`/api/kb`、`/api/chat` 串流、pgvector 儲存、Vite＋React 工作台（文件、PDF／片段、檢索除錯、聊天、評估儀表板、共用 Design System）、CI（Python、前端、Playwright Chromium＋Firefox、容器）。
 - 最近一次完整測試（PR #54，2026-11-27）：pytest 235 passed／8 skipped；Vitest 53 passed；Playwright 150 passed。
 
@@ -38,16 +39,18 @@ updated: 2026-11-27
 | 教材再散布授權 | PDF 內無授權條款，僅散布網址與雜湊；未詢問主辦單位 | 作者決定是否詢問 |
 | 本機與遠端已合併分支、`docs/assets/demo.gif` | 2026-11-27 已處理：GIF 由 4.6MB 壓到 0.89MB（原尺寸、128 色共用色盤、影格與時間不變）；已合併分支已刪除，未合併的 `docs/progress-next` 保留 | — |
 
-## 本輪：面試導向整理（2026-11-27，分支 `docs/interview-cleanup`）
+## 面試導向整理（2026-11-27，PR 55 已合併）
 
 - 使用者指示：以面試官角度審查，並開分支整理開發留存。
 - 移除：`docs/internal/project/` 的 design、validation、discovery、explanations，以及 `web/prototypes/`。公開文件中指向它們的連結改為 `3ffbe99` 的 permalink；THIRD_PARTY_NOTICES 註明解析檔位置。
 - 精簡：本檔與 [brief](brief.md) 只留現況；README 中英文的「為什麼」與評估段改成單一主數字，限制改條列；[interview](../../interview.md) 改為作者口吻的設計取捨，移除 AI 自評段落。
 - 保留：`examples/ipas/eval/` 全部 JSON（儀表板與程式讀取；歷史檔在 examples README 標示）、ADR-001、勞基法案例、ai_setup。
 - 驗證：見本輪 commit 說明（pytest、前端 lint／typecheck／test、Markdown 連結檢查）。
-- 下一個動作：使用者審查 diff，決定是否 push、開 PR，以及是否推送 archive tag。
+- 結果：以 [PR 55](https://github.com/Cheryl33990/ipas-learning-hub/pull/55) 合併；archive tag 已推送到遠端。
 
 ## 履歷素材（2026-12-02）
+
+> 已被下方 631 題段落取代：`web-evaluation-248.png` 已刪除，README 改用 `web-evaluation-631.png`，數字改為 631 題版本。以下保留當時紀錄。
 
 - 階段：展示素材準備。目標：補拍 248 題評估總覽供 104 履歷使用。
 - 最小產出：已擷取 web/dist 的評估總覽至 docs/assets/web-evaluation-248.png，並確認畫面包含 248 題、三種答題正確率和信賴區間。
@@ -85,3 +88,17 @@ updated: 2026-11-27
 - 合併：PR 59 於 2026-12-02 依作者指示以 merge commit `6313603` 併入 main。合併前 CI 的 e2e、test-and-container、web 三項都通過，PR 狀態為 CLEAN，沒有使用 admin 繞過。來源分支 `eval/heldout-631` 的遠端與本機都已刪除。透過 GitHub API 確認 main 的 README 指向 `web-evaluation-631.png`，且該檔存在。未部署。
 - 104 履歷圖移出版控（2026-12-02 作者指示：repo 不應放 104 用的圖）：`docs/assets/ipas-evaluation-104.png` 從版控刪除，檔案改放本機 `data/resume/ipas-evaluation-104.png`（`data/` 不進版控）。README 與公開文件都沒有引用這張圖。舊版本仍留在 git 歷史（`24b83c2`、`cb06c24`），要徹底清除需要改寫歷史並 force push，目前沒有做。
 - 下一步：作者在 GitHub 目視確認 README 截圖，並用 `data/resume/ipas-evaluation-104.png` 更新 104 履歷，數字改成 631 題版本。
+
+## 本輪：文件一致性修正（2026-12-02，分支 `docs/consistency-fixes`）
+
+- 起因：作者要求以 side project 角度審查整體專案並找出矛盾。
+- 修正：
+  - progress 的「目前狀態」改成 main `a12d28a`、PR #1～#60，舊「本輪」段標示 PR 55 已合併，「履歷素材」段標示已被 631 題取代。
+  - interview 一頁總覽的缺口改為限定在檢索層 30 題凍結集，和 631 題主數字區分開來。
+  - README 中英文的「後端提供前端、Docker 打包前端」從「後續階段」改成「未做、範圍未決定」，和 brief 一致。
+  - internal README 與 progress 的 archive tag 改成「已推送到 GitHub」。
+  - brief、progress、interview 的 `updated` 改為 2026-12-02。
+  - README 中英文評估段補上一句：混合的提升主要來自減少拒答（98 → 60），答錯則從 14 增加到 22，數字取自 [evaluation](../../evaluation.md) 的 631 題結果表。
+- 未改：evaluation 11-18 歷史段的「114 年大量使用」，段首已有更正註記，依規則不改寫原文。
+- 驗證（只改文件，沒有改程式）：改動的 6 份 Markdown 相對連結 0 失效；`git diff --check` 通過；沒有測試讀取這些文件的內容。審查時另跑 pytest：235 passed／8 skipped。
+- 下一步：作者審查 diff，決定是否 commit、push、開 PR。

@@ -133,7 +133,7 @@ npm run dev   # http://127.0.0.1:5173; /api and /files are proxied to serve
 
 The chat page also works without a GPU: `python -m ipas_hub.devllm --port 8009` starts a stand-in LLM bound to 127.0.0.1 that streams scripted synthetic answers, with `--mode retry|fail` to trigger repair and failure; start serve with `LLM_BASE_URL=http://127.0.0.1:8009/v1`. Its answers are fixed synthetic sentences and say nothing about answer quality.
 
-API types are generated from [web/openapi.json](web/openapi.json) with `npm run gen:api`. Serving the built app from the backend and Docker packaging come in a later phase.
+API types are generated from [web/openapi.json](web/openapi.json) with `npm run gen:api`. Serving the built app from the backend and packaging the frontend in Docker are not done, and whether to do them has not been decided.
 
 **Project-specific engineering (developed with AI assistance):** document parsing and errata, the versioned index, retrieval fusion, citation checking, domain profiles, the OpenAI-compatible endpoint and knowledge-base routing, plus the full-stack work started on 2026-11-25: the FastAPI backend, the observability API, the streaming chat endpoint and the web frontend (Vite + React: document overview, PDF / chunk view, chat page with citation panel, retrieval debug, evaluation dashboard). The chat UI (AnythingLLM), model server (vLLM), embedding model (BGE-M3) and generation model (Qwen3) are third-party work.
 
@@ -172,7 +172,7 @@ Answers were scored against the official key for 631 iPAS questions from 13 pape
 | Vector | 84.2% | interval includes 0 |
 | Hybrid (default) | **86.2%** | +5.07 pp (+2.54 to +7.61) |
 
-On the 388 questions added in this run alone, hybrid is still 4.12 points above BM25 (+1.03 to +6.96). For the 293 intermediate-level questions the interval's lower bound is 0, so that evidence is weaker. Hybrid retrieval p50 is about 210 ms (BM25: 18 ms); end-to-end generation p50 is about 7 s. In an earlier hand review of 20 randomly sampled correct hybrid answers, the reasoning was correct in all 20, and the citations fully supported 18 and partially supported 2. How the questions were split, the earlier 248- and 243-question runs, refusal analysis and how to rerun are in the [evaluation doc](docs/evaluation.md#擴充保留題評估631-題2026-12-02現行主數字) (Chinese).
+Most of hybrid's gain comes from refusing less, not from fewer wrong answers: "insufficient evidence" responses drop from 98 (BM25) to 60, while wrong answers rise from 14 to 22. Accuracy counts a refusal as not correct. On the 388 questions added in this run alone, hybrid is still 4.12 points above BM25 (+1.03 to +6.96). For the 293 intermediate-level questions the interval's lower bound is 0, so that evidence is weaker. Hybrid retrieval p50 is about 210 ms (BM25: 18 ms); end-to-end generation p50 is about 7 s. In an earlier hand review of 20 randomly sampled correct hybrid answers, the reasoning was correct in all 20, and the citations fully supported 18 and partially supported 2. How the questions were split, the earlier 248- and 243-question runs, refusal analysis and how to rerun are in the [evaluation doc](docs/evaluation.md#擴充保留題評估631-題2026-12-02現行主數字) (Chinese).
 
 **Current limitations**
 
