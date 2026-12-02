@@ -10,8 +10,8 @@ updated: 2026-12-02
 
 ## 目前狀態（2026-12-02）
 
-- `main` = `a12d28a`，PR #1～#60 均已合併。功能範圍見 [根 README](../../../README.zh-TW.md)，目標與範圍見 [brief](brief.md)。
-- 進行中：分支 `docs/consistency-fixes`，修正文件之間的矛盾（見文末「本輪」）。
+- `main` = `bbfa9ce`，PR #1～#61 均已合併。功能範圍見 [根 README](../../../README.zh-TW.md)，目標與範圍見 [brief](brief.md)。
+- 進行中：無（本 PR 只補 PR 61 的合併紀錄）。
 - 評估主數字：631 題（2026-12-02）；248／243 題為歷史結果。
 - 已交付：本機 RAG 管線（解析、勘誤、版本化索引、BM25＋向量＋RRF、引用核對與修正、逐句支持度檢查、維基補充、知識庫路由）、OpenAI 相容 `/v1`、`/api/kb`、`/api/chat` 串流、pgvector 儲存、Vite＋React 工作台（文件、PDF／片段、檢索除錯、聊天、評估儀表板、共用 Design System）、CI（Python、前端、Playwright Chromium＋Firefox、容器）。
 - 最近一次完整測試（PR #54，2026-11-27）：pytest 235 passed／8 skipped；Vitest 53 passed；Playwright 150 passed。
@@ -89,7 +89,7 @@ updated: 2026-12-02
 - 104 履歷圖移出版控（2026-12-02 作者指示：repo 不應放 104 用的圖）：`docs/assets/ipas-evaluation-104.png` 從版控刪除，檔案改放本機 `data/resume/ipas-evaluation-104.png`（`data/` 不進版控）。README 與公開文件都沒有引用這張圖。舊版本仍留在 git 歷史（`24b83c2`、`cb06c24`），要徹底清除需要改寫歷史並 force push，目前沒有做。
 - 下一步：作者在 GitHub 目視確認 README 截圖，並用 `data/resume/ipas-evaluation-104.png` 更新 104 履歷，數字改成 631 題版本。
 
-## 本輪：文件一致性修正（2026-12-02，分支 `docs/consistency-fixes`）
+## 文件一致性修正（2026-12-02，PR 61 已合併）
 
 - 起因：作者要求以 side project 角度審查整體專案並找出矛盾。
 - 修正：
@@ -101,4 +101,6 @@ updated: 2026-12-02
   - README 中英文評估段補上一句：混合的提升主要來自減少拒答（98 → 60），答錯則從 14 增加到 22，數字取自 [evaluation](../../evaluation.md) 的 631 題結果表。
 - 未改：evaluation 11-18 歷史段的「114 年大量使用」，段首已有更正註記，依規則不改寫原文。
 - 驗證（只改文件，沒有改程式）：改動的 6 份 Markdown 相對連結 0 失效；`git diff --check` 通過；沒有測試讀取這些文件的內容。審查時另跑 pytest：235 passed／8 skipped。
-- 下一步：作者審查 diff，決定是否 commit、push、開 PR。
+- 提交：作者同意後 commit `1020424`，push 並開 [PR 61](https://github.com/Cheryl33990/ipas-learning-hub/pull/61)。
+- 合併：PR 61 於 2026-12-02 依作者指示（CI 通過就合併）以 merge commit `bbfa9ce` 併入 main。合併前 e2e、test-and-container、web 三項 CI 都通過，PR 狀態 CLEAN，沒有使用 admin 繞過。來源分支 `docs/consistency-fixes` 的遠端與本機都已刪除。未部署。
+- 下一步：作者在 GitHub 目視確認 README 中英文評估段新增的拒答說明。
