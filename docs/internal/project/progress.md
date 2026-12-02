@@ -81,4 +81,5 @@ updated: 2026-11-27
   - 評估頁：資料集新增 `631` 並設為預設，248／243 標為歷史仍可切換；版控彙總檔名依版本顯示；研究頁先列 631 題，再列歷史結果。
   - 截圖：`docs/assets/web-evaluation-631.png`（1440×900，淺色，Vite＋Playwright 擷取）取代 `web-evaluation-248.png`（已刪除，git 歷史可取回）；`ipas-evaluation-104.png` 依原規格重做（704×396、補邊色與左邊界與舊版相同）。
 - 驗證（2026-12-02）：pytest 235 passed／8 skipped（Git Bash 下 pytest 暫存目錄無寫入權限，改 `--basetemp=data/test-tmp/pytest-631`）；Vitest 55 passed（新增 631 題數字與 composition 檢查，以及路由往返）；typecheck、ESLint、Ruff 通過；Playwright 150 passed（Chromium＋Firefox）；改動的 9 份 Markdown 相對連結與錨點 0 失效；`git diff --check` 通過。Vitest 在 Git Bash 下會因路徑大小寫載入兩份模組而全數失敗，PowerShell 正常，與本次改動無關。
-- 目前狀態：已在分支 `eval/heldout-631` 完成修改，未 commit。下一步：作者審閱 diff，同意後 commit、push、開 PR；合併後在 GitHub 目視確認 README 截圖，並把履歷上的數字換成 631 題版本。
+- 提交：作者同意後 commit `cb06c24`，push 並開 [PR 59](https://github.com/Cheryl33990/ipas-learning-hub/pull/59)。未合併、未部署。
+- 下一步：等 CI 通過後由作者審閱與合併；合併後在 GitHub 目視確認 README 截圖，並把履歷上的數字換成 631 題版本。
