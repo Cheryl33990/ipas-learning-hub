@@ -46,3 +46,12 @@ updated: 2026-11-27
 - 保留：`examples/ipas/eval/` 全部 JSON（儀表板與程式讀取；歷史檔在 examples README 標示）、ADR-001、勞基法案例、ai_setup。
 - 驗證：見本輪 commit 說明（pytest、前端 lint／typecheck／test、Markdown 連結檢查）。
 - 下一個動作：使用者審查 diff，決定是否 push、開 PR，以及是否推送 archive tag。
+
+## 履歷素材（2026-12-02）
+
+- 階段：展示素材準備。目標：補拍 248 題評估總覽供 104 履歷使用。
+- 最小產出：已擷取 web/dist 的評估總覽至 docs/assets/web-evaluation-248.png，並確認畫面包含 248 題、三種答題正確率和信賴區間。
+- 限制：使用既有前端建置與歷史評估資料，未重跑實驗。下一步：由作者選用於履歷。
+- 104 上傳版：docs/assets/ipas-evaluation-104.png，已驗證為 704 × 396。
+- 依使用者回饋調整 104 上傳版：完整原圖等比例縮放，左右補邊，保留頂部導覽列；尺寸仍為 704 × 396。
+- README「What it looks like」補上評估總覽截圖（docs/assets/web-evaluation-248.png，1440 寬原圖），註明讀取 examples/ipas/eval/ 的真實 248 題結果；原兩張合成資料截圖的說明改為「These two screenshots」。README.zh-TW.md 同步加入同一張圖與說明（「下方兩張截圖」）。數字已與 README 評估表（82.3%／87.9%／+5.65 pp）核對一致。
