@@ -11,7 +11,7 @@ updated: 2026-12-02
 ## 目前狀態（2026-12-02）
 
 - `main` = `bbfa9ce`，PR #1～#61 均已合併。功能範圍見 [根 README](../../../README.zh-TW.md)，目標與範圍見 [brief](brief.md)。
-- 進行中：無（本 PR 只補 PR 61 的合併紀錄）。
+- 進行中：分支 `docs/rename-design-decisions`，把 `docs/interview.md` 改名為設計決策文件（見文末「本輪」）。
 - 評估主數字：631 題（2026-12-02）；248／243 題為歷史結果。
 - 已交付：本機 RAG 管線（解析、勘誤、版本化索引、BM25＋向量＋RRF、引用核對與修正、逐句支持度檢查、維基補充、知識庫路由）、OpenAI 相容 `/v1`、`/api/kb`、`/api/chat` 串流、pgvector 儲存、Vite＋React 工作台（文件、PDF／片段、檢索除錯、聊天、評估儀表板、共用 Design System）、CI（Python、前端、Playwright Chromium＋Firefox、容器）。
 - 最近一次完整測試（PR #54，2026-11-27）：pytest 235 passed／8 skipped；Vitest 53 passed；Playwright 150 passed。
@@ -43,7 +43,7 @@ updated: 2026-12-02
 
 - 使用者指示：以面試官角度審查，並開分支整理開發留存。
 - 移除：`docs/internal/project/` 的 design、validation、discovery、explanations，以及 `web/prototypes/`。公開文件中指向它們的連結改為 `3ffbe99` 的 permalink；THIRD_PARTY_NOTICES 註明解析檔位置。
-- 精簡：本檔與 [brief](brief.md) 只留現況；README 中英文的「為什麼」與評估段改成單一主數字，限制改條列；[interview](../../interview.md) 改為作者口吻的設計取捨，移除 AI 自評段落。
+- 精簡：本檔與 [brief](brief.md) 只留現況；README 中英文的「為什麼」與評估段改成單一主數字，限制改條列；[interview](../../design-decisions.md)（現名 design-decisions.md） 改為作者口吻的設計取捨，移除 AI 自評段落。
 - 保留：`examples/ipas/eval/` 全部 JSON（儀表板與程式讀取；歷史檔在 examples README 標示）、ADR-001、勞基法案例、ai_setup。
 - 驗證：見本輪 commit 說明（pytest、前端 lint／typecheck／test、Markdown 連結檢查）。
 - 結果：以 [PR 55](https://github.com/Cheryl33990/ipas-learning-hub/pull/55) 合併；archive tag 已推送到遠端。
@@ -80,7 +80,7 @@ updated: 2026-12-02
 - 文件與資料變更：
   - 新增 `examples/ipas/eval/heldout-summary-2026-12-02.json`：由本機 summary.json 複製，記來源 SHA-256 與 composition（13 卷，243 題沿用、388 題新加入、69 題開發排除）。
   - [evaluation](../../evaluation.md) 新增 631 題段落（題目盤點、兩項更正、結果、分組區間、限制）；11-18 段落標為歷史，原文不改；「現在能支持哪些說法」與對外描述改用 631 題。
-  - 中英 README、[interview](../../interview.md)、architecture、EVIDENCE、[brief](brief.md)、examples README 改用 631 題，並保留 248／243 為歷史。
+  - 中英 README、[interview](../../design-decisions.md)（現名 design-decisions.md）、architecture、EVIDENCE、[brief](brief.md)、examples README 改用 631 題，並保留 248／243 為歷史。
   - 評估頁：資料集新增 `631` 並設為預設，248／243 標為歷史仍可切換；版控彙總檔名依版本顯示；研究頁先列 631 題，再列歷史結果。
   - 截圖：`docs/assets/web-evaluation-631.png`（1440×900，淺色，Vite＋Playwright 擷取）取代 `web-evaluation-248.png`（已刪除，git 歷史可取回）；`ipas-evaluation-104.png` 依原規格重做（704×396、補邊色與左邊界與舊版相同）。
 - 驗證（2026-12-02）：pytest 235 passed／8 skipped（Git Bash 下 pytest 暫存目錄無寫入權限，改 `--basetemp=data/test-tmp/pytest-631`）；Vitest 55 passed（新增 631 題數字與 composition 檢查，以及路由往返）；typecheck、ESLint、Ruff 通過；Playwright 150 passed（Chromium＋Firefox）；改動的 9 份 Markdown 相對連結與錨點 0 失效；`git diff --check` 通過。Vitest 在 Git Bash 下會因路徑大小寫載入兩份模組而全數失敗，PowerShell 正常，與本次改動無關。
@@ -104,3 +104,20 @@ updated: 2026-12-02
 - 提交：作者同意後 commit `1020424`，push 並開 [PR 61](https://github.com/Cheryl33990/ipas-learning-hub/pull/61)。
 - 合併：PR 61 於 2026-12-02 依作者指示（CI 通過就合併）以 merge commit `bbfa9ce` 併入 main。合併前 e2e、test-and-container、web 三項 CI 都通過，PR 狀態 CLEAN，沒有使用 admin 繞過。來源分支 `docs/consistency-fixes` 的遠端與本機都已刪除。未部署。
 - 下一步：作者在 GitHub 目視確認 README 中英文評估段新增的拒答說明。
+
+## 本輪：interview.md 改名為設計決策文件（2026-12-02，分支 `docs/rename-design-decisions`）
+
+- 起因：作者詢問把 `interview.md` 放在 repo 是否合適。判斷是內容值得保留，但檔名和「面試追問」、「面試時應直說」這類寫法讀起來像備考提詞稿，第 163 行還公開寫「作者能否獨立說明仍需現場展示」。作者同意改名並改成中性寫法。
+- 變更：
+  - `docs/interview.md` → [docs/design-decisions.md](../../design-decisions.md)（`git mv`，保留歷史）。
+  - 用詞：表頭「面試追問」改為「常見問題」（2 處）；「面試時應直說」改為「結論」；「四個可追問的真實案例」改為「四個真實案例」；「可追問的審查案例」改為「審查案例」；「還會追問什麼？」改為「已知缺口與下一步」；刪除結尾「面試現場可從……文件無法代替」一段。
+  - 連結：[docs/README](../../README.md)、[architecture](../../architecture.md) 改指向新檔；本檔兩處歷史紀錄保留原檔名文字，連結改指新檔並註記現名。
+- 不做：真正的面試準備稿若需要，放 `data/`，不進版控。
+- 內容改寫（作者同意，同一分支）：作者質疑「還不能聲稱什麼」是否該留在 repo。判斷是工程限制要保留，但防禦性寫法要改：
+  - 表格欄「還不能聲稱什麼」改為「限制」，每格改成具體限制；刪除反駁沒人提過的說法（使用 Elasticsearch、全部採 TDD、每行手寫）。
+  - 刪除流程規則式句子（「不冒充歷史逐字 prompt」、「不把 AI 自查改稱獨立 code review」、「本頁整理時未重跑」）；AI 協作段改成正面陳述分工。
+  - 真實工程限制（向量沒有拒答門檻、漏報率未知、樣本小、AI 起草題目）保留，每個主題只講一次；「混合不預設最好」補上拒答 98 → 60、答錯 14 → 22。
+  - 修正過期數字：速度段原寫 243 題的「檢索 p50 約 242 ms、生成約 7.1 秒」，改為 631 題的 210 ms、6.6 秒，並註明評估未開逐句核對（已確認 `exam_eval` 不呼叫核對）。
+  - 篇幅約 22,750 → 19,470 字元；「不能宣稱／還不能／不冒充／不等於」等字樣從 12 處降到 0，「不代表」保留 2 處，屬實際限制說明。
+- 驗證（只改文件）：docs 與 README 的 Markdown 相對連結 0 失效；沒有文件連到新檔的錨點，所以章節標題改名不影響連結；`git diff --check` 通過；新檔已無「面試／追問」字樣；沒有程式或測試引用 `interview.md`。
+- 下一步：作者審查 diff，決定是否 commit、push、開 PR。
