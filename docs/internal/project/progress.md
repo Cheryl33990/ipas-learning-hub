@@ -10,8 +10,8 @@ updated: 2026-12-02
 
 ## 目前狀態（2026-12-02）
 
-- `main` = `bbfa9ce`，PR #1～#61 均已合併。功能範圍見 [根 README](../../../README.zh-TW.md)，目標與範圍見 [brief](brief.md)。
-- 進行中：分支 `docs/rename-design-decisions`，把 `docs/interview.md` 改名為設計決策文件（見文末「本輪」）。
+- `main` = `66c3579`，PR #1～#63 均已合併。功能範圍見 [根 README](../../../README.zh-TW.md)，目標與範圍見 [brief](brief.md)。
+- 進行中：無（本 PR 只補 PR 63 的合併紀錄）。
 - 評估主數字：631 題（2026-12-02）；248／243 題為歷史結果。
 - 已交付：本機 RAG 管線（解析、勘誤、版本化索引、BM25＋向量＋RRF、引用核對與修正、逐句支持度檢查、維基補充、知識庫路由）、OpenAI 相容 `/v1`、`/api/kb`、`/api/chat` 串流、pgvector 儲存、Vite＋React 工作台（文件、PDF／片段、檢索除錯、聊天、評估儀表板、共用 Design System）、CI（Python、前端、Playwright Chromium＋Firefox、容器）。
 - 最近一次完整測試（PR #54，2026-11-27）：pytest 235 passed／8 skipped；Vitest 53 passed；Playwright 150 passed。
@@ -105,7 +105,7 @@ updated: 2026-12-02
 - 合併：PR 61 於 2026-12-02 依作者指示（CI 通過就合併）以 merge commit `bbfa9ce` 併入 main。合併前 e2e、test-and-container、web 三項 CI 都通過，PR 狀態 CLEAN，沒有使用 admin 繞過。來源分支 `docs/consistency-fixes` 的遠端與本機都已刪除。未部署。
 - 下一步：作者在 GitHub 目視確認 README 中英文評估段新增的拒答說明。
 
-## 本輪：interview.md 改名為設計決策文件（2026-12-02，分支 `docs/rename-design-decisions`）
+## interview.md 改名為設計決策文件（2026-12-02，PR 63 已合併）
 
 - 起因：作者詢問把 `interview.md` 放在 repo 是否合適。判斷是內容值得保留，但檔名和「面試追問」、「面試時應直說」這類寫法讀起來像備考提詞稿，第 163 行還公開寫「作者能否獨立說明仍需現場展示」。作者同意改名並改成中性寫法。
 - 變更：
@@ -120,4 +120,6 @@ updated: 2026-12-02
   - 修正過期數字：速度段原寫 243 題的「檢索 p50 約 242 ms、生成約 7.1 秒」，改為 631 題的 210 ms、6.6 秒，並註明評估未開逐句核對（已確認 `exam_eval` 不呼叫核對）。
   - 篇幅約 22,750 → 19,470 字元；「不能宣稱／還不能／不冒充／不等於」等字樣從 12 處降到 0，「不代表」保留 2 處，屬實際限制說明。
 - 驗證（只改文件）：docs 與 README 的 Markdown 相對連結 0 失效；沒有文件連到新檔的錨點，所以章節標題改名不影響連結；`git diff --check` 通過；新檔已無「面試／追問」字樣；沒有程式或測試引用 `interview.md`。
-- 下一步：作者審查 diff，決定是否 commit、push、開 PR。
+- 提交：作者同意後分兩個 commit，`8f2a9c8` 只做改名與用詞替換（讓 Git 認出改名，`git log --follow` 可追到舊歷史），`961a4cb` 為內容改寫；push 並開 [PR 63](https://github.com/Cheryl33990/ipas-learning-hub/pull/63)。
+- 合併：PR 63 於 2026-12-02 依作者指示（CI 通過就合併）以 merge commit `66c3579` 併入 main。合併前 e2e、test-and-container、web 三項 CI 都通過，PR 狀態 CLEAN，沒有使用 admin 繞過。來源分支 `docs/rename-design-decisions` 的遠端與本機都已刪除。未部署。
+- 下一步：無待辦；需要面試準備稿時另放 `data/`。
