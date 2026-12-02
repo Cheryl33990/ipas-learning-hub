@@ -10,6 +10,7 @@ import {
   loadCitation,
   loadEvidence,
   loadHeldout,
+  loadHeldout631,
   loadHeldoutVersion,
   loadReviews,
   loadTestset,
@@ -79,6 +80,22 @@ describe("eval data matches the documented results", () => {
     expect(shown(h.reparsed)).toEqual({ bm25: [248, "82.3%"], vector: [248, "83.5%"], hybrid: [248, "87.9%"] });
   });
 
+  it("heldout 631 questions (2026-12-02, current headline)", () => {
+    const h = loadHeldout631();
+    const shown = Object.fromEntries(Object.entries(h.run.methods).map(([m, s]) => [m, [s.n, formatPct(s.accuracy)]]));
+    expect(shown).toEqual({ bm25: [631, "81.1%"], vector: [631, "84.2%"], hybrid: [631, "86.2%"] });
+    const diff = h.run.paired.hybrid!;
+    expect([diff.accuracy_diff, ...diff.accuracy_diff_ci95]).toEqual([0.0507, 0.0254, 0.0761]);
+    expect(formatPp(diff.accuracy_diff)).toBe("+5.07");
+    const v = loadHeldoutVersion("631");
+    expect(v.description).toBe("13 份試卷，排除開發期間用過的 69 題；243 題與先前相同、388 題新加入，全部重跑。");
+    expect(v.version).toBe("5cf95a2");
+    expect(v.source).toBe("data/evaluation/heldout-631-2026-12/summary.json");
+    const raw = structuredClone(h) as unknown as { composition: { new: number } };
+    raw.composition.new = 389; // 加總不等於 631 題
+    expect(() => loadHeldout631(raw)).toThrow(/composition/);
+  });
+
   it("describes the 248-question version from the summary file, not from hard-coded text (審查次要項 2)", () => {
     const v = loadHeldoutVersion("248");
     expect(v.description).toBe("225 題沿用、18 題修正切題、5 題新增切出。後兩者共 23 題補跑。");
@@ -124,7 +141,7 @@ describe("eval data matches the documented results", () => {
       results: base.results.map((r) => ({ ...r, accuracy: r.accuracy + 0.08, retrieval_ms_p50: r.retrieval_ms_p50 * 4 })),
       paired: base.paired.map((p) => ({ ...p, accuracy_diff_ci95: [p.accuracy_diff_ci95[0] - 0.1, p.accuracy_diff_ci95[1] + 0.1] as [number, number] })),
     };
-    for (const data of [loadHeldoutVersion("243"), base, shifted]) {
+    for (const data of [loadHeldoutVersion("243"), base, loadHeldoutVersion("631"), shifted]) {
       const s = intervalScale(data);
       expect(s.ticks).toContain(0);
       for (const row of data.paired) for (const x of row.accuracy_diff_ci95) expect(x >= s.min && x <= s.max).toBe(true);

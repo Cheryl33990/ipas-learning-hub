@@ -84,6 +84,7 @@ describe("route", () => {
     { name: "eval" },
     { name: "eval", dataset: "243" },
     { name: "evaluation", dataset: "248" },
+    { name: "evaluation", dataset: "631" },
     { name: "research", dataset: "243" },
     { name: "search", kb: "ipas", k: 5 },
     { name: "search", kb: "ipas", q: "差分隱私 & 同態加密?", k: 12 },

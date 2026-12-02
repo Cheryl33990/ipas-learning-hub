@@ -7,7 +7,7 @@ A local RAG pipeline that retrieves evidence from PDFs, checks citation IDs agai
 **Highlights**
 
 - **Citations are checked by code:** a citation ID that is not in this question's retrieved chunks triggers one repair; if it still fails, the answer is refused. A local model also checks each sentence against its cited chunk and flags ⚠.
-- **Retrieval chosen by data:** on 248 official exam questions, BM25 + vector fused with RRF scores 87.9%, 5.65 points above BM25 (95% CI +2.42 to +9.68).
+- **Retrieval chosen by data:** on 631 official exam questions not used during development, BM25 + vector fused with RRF scores 86.2%, 5.07 points above BM25 (95% CI +2.54 to +7.61).
 - **Traceable data:** PDF SHA-256, errata and embedding revision are recorded in the index; index IDs are content hashes, and a tampered index is refused.
 - **Full-stack observability:** a FastAPI + React workspace compares the three retrieval methods side by side, shows the evidence behind each sentence and opens the PDF page; CI includes Playwright in Chromium and Firefox.
 
@@ -23,9 +23,9 @@ Local vLLM (Qwen3-VL-8B) + an index of the five iPAS study guides + the iPAS pro
 
 The project's own React workspace ([Web UI](#web-ui-rag-observability)):
 
-![Evaluation overview page: hybrid retrieval is +5.65 points over BM25 (95% paired CI +2.42 to +9.68); a forest plot compares vector and hybrid against BM25, a table counts questions improved and regressed, and bars show option accuracy of 82.3% for BM25, 83.5% for vector and 87.9% for hybrid on 248 questions](docs/assets/web-evaluation-248.png)
+![Evaluation overview page: hybrid retrieval is +5.07 points over BM25 (95% paired CI +2.54 to +7.61); a forest plot compares vector and hybrid against BM25, a table counts questions improved and regressed, and bars show option accuracy of 81.1% for BM25, 84.2% for vector and 86.2% for hybrid on 631 questions](docs/assets/web-evaluation-631.png)
 
-The evaluation overview reads the real 248-question results from `examples/ipas/eval/` (see [Evaluation and limitations](#evaluation-and-limitations)).
+The evaluation overview reads the real 631-question results from `examples/ipas/eval/` (see [Evaluation and limitations](#evaluation-and-limitations)).
 
 | Retrieval debugging: BM25, vector and RRF side by side, with each hit's rank in the other branch's candidate pool | Chat: a mis-cited sentence is flagged ⚠, and the evidence inspector shows the lexical and model checks |
 |---|---|
@@ -44,7 +44,7 @@ These problems keep coming up when you use an LLM to study course material:
 | The model answers despite having little evidence | An empty evidence set returns an insufficient-evidence response without calling the model. Dense retrieval can still return weak candidates, and supported answers can retain uncited sentences with a warning. See [the refusal trial](docs/evaluation.md#凍結測試集的回答層試跑2026-11-19). |
 | After a revision or erratum, nobody knows which version an answer used | The PDF's SHA-256, errata and embedding revision are recorded; index IDs are content hashes, and a tampered index is refused at load time |
 | Every new domain means rewriting prompts and code | Shared evidence rules are fixed; the assistant role and domain rules live in a profile file |
-| "A vector database must be more accurate" | BM25 stays as the baseline and vector results are fused with RRF. On 248 questions hybrid is 5.65 points above BM25 with a confidence interval that excludes zero; the interval for vector-only vs. BM25 includes zero. See [Evaluation and limitations](#evaluation-and-limitations). |
+| "A vector database must be more accurate" | BM25 stays as the baseline and vector results are fused with RRF. On 631 questions hybrid is 5.07 points above BM25 with a confidence interval that excludes zero; the interval for vector-only vs. BM25 includes zero. See [Evaluation and limitations](#evaluation-and-limitations). |
 
 ## Quick start
 
@@ -118,7 +118,7 @@ The Vite + React + TypeScript workspace provides these entry points:
 
 | View | What you can do |
 | --- | --- |
-| Evaluation overview `#/overview` and comparison `#/eval` | Compare accuracy, paired confidence intervals, outcomes and latency against BM25. The 248-question supplement is the default, and the original 243-question dataset is available separately. Both come from versioned summaries in `examples/ipas/eval/`. Open `#/eval/research` for the research dashboard. |
+| Evaluation overview `#/overview` and comparison `#/eval` | Compare accuracy, paired confidence intervals, outcomes and latency against BM25. The 631-question run is the default; the earlier 248- and 243-question runs remain selectable as history. All come from versioned summaries in `examples/ipas/eval/`. Open `#/eval/research` for the research dashboard. |
 | Documents `#/` and evidence | Search by name or ID, inspect the version and index settings, then open a PDF page or jump by chunk ID. The evidence workspace shows parsed text and overlaps alongside the PDF, with exact, approximate or unmatched PDF alignment. Returning restores the selected page or the previous search, scroll and focus. |
 | Retrieval debugging `#/kb/<kb>/search` | Compare BM25, vector and RRF ranks, then open the source page and chunk. |
 | RAG chat `#/chat` | Read the streaming draft and checked final answer. The inspector shows citation checks, retrieved chunks and event timings measured by the browser. Open a citation in the evidence workspace and return to the same chat position. You can resend an interrupted question. Stopping display closes the browser connection while the backend may continue generating. |
@@ -164,15 +164,15 @@ Licenses and sources for each item are in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTI
 
 ## Evaluation and limitations
 
-Answers were scored against the official key for 248 iPAS questions from five papers (local Qwen3-VL-8B, single run):
+Answers were scored against the official key for 631 iPAS questions from 13 papers (local Qwen3-VL-8B, single run). The bank has 14 papers and 700 questions; the 69 questions used during development, including one whole paper, were excluded.
 
 | Retrieval | Accuracy | vs. BM25 (paired bootstrap 95% CI) |
 |---|---|---|
-| BM25 | 82.3% | — |
-| Vector | 83.5% | interval includes 0 |
-| Hybrid (default) | **87.9%** | +5.65 pp (+2.42 to +9.68) |
+| BM25 | 81.1% | — |
+| Vector | 84.2% | interval includes 0 |
+| Hybrid (default) | **86.2%** | +5.07 pp (+2.54 to +7.61) |
 
-Hybrid retrieval p50 is about 242 ms (BM25: 21 ms); end-to-end generation p50 is about 7 s. Of 20 randomly sampled correct hybrid answers reviewed by hand, the reasoning was correct in all 20, and the citations fully supported 18 and partially supported 2. The original 243-question run (before a question-parsing fix), latency and refusal details, failure analysis and how to rerun are in the [evaluation doc](docs/evaluation.md#保留題評估2026-11-18) (Chinese).
+On the 388 questions added in this run alone, hybrid is still 4.12 points above BM25 (+1.03 to +6.96). For the 293 intermediate-level questions the interval's lower bound is 0, so that evidence is weaker. Hybrid retrieval p50 is about 210 ms (BM25: 18 ms); end-to-end generation p50 is about 7 s. In an earlier hand review of 20 randomly sampled correct hybrid answers, the reasoning was correct in all 20, and the citations fully supported 18 and partially supported 2. How the questions were split, the earlier 248- and 243-question runs, refusal analysis and how to rerun are in the [evaluation doc](docs/evaluation.md#擴充保留題評估631-題2026-12-02現行主數字) (Chinese).
 
 **Current limitations**
 

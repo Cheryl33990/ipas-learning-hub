@@ -3,6 +3,7 @@
 import answerRaw from "../../../examples/ipas/eval/answer-testset-v1-2026-11-19.json";
 import citationRaw from "../../../examples/ipas/eval/citation-verify-2026-11-18.json";
 import heldoutRaw from "../../../examples/ipas/eval/heldout-summary-2026-11-18.json";
+import heldout631Raw from "../../../examples/ipas/eval/heldout-summary-2026-12-02.json";
 import reasoningRaw from "../../../examples/ipas/eval/reasoning-review-2026-11-18.json";
 import refusalRaw from "../../../examples/ipas/eval/refusal-review-2026-11-18.json";
 import refusalReparseRaw from "../../../examples/ipas/eval/refusal-review-reparse-2026-11-18.json";
@@ -94,20 +95,40 @@ export function loadHeldout(raw: unknown = heldoutRaw): Heldout {
   return h;
 }
 
+/** 2026-12-02 擴充保留題：13 份試卷、排除開發期間用過的題目後全部重跑（現行主數字） */
+export interface Heldout631 {
+  name: string;
+  date: string;
+  description: string;
+  copied: { sources: Record<string, string> };
+  setup: Heldout["setup"] & { manifest: string };
+  /** from_prior：與 2026-11-18 測試集相同的題數；new：新加入的題數；excluded_dev：開發期間用過而排除的題數 */
+  composition: { papers: number; from_prior: number; new: number; excluded_dev: number };
+  run: HeldoutRun & { cases: number };
+}
+
+export function loadHeldout631(raw: unknown = heldout631Raw): Heldout631 {
+  const file = "heldout-summary-2026-12-02.json";
+  const h = raw as Heldout631;
+  need(h && h.setup, file, "setup");
+  for (const key of ["k", "temperature"] as const) need(isNum(h.setup[key]), file, `setup.${key}`);
+  need(typeof h.setup.web === "string", file, "setup.web");
+  need(h.copied && Object.keys(h.copied.sources ?? {}).length === 1, file, "copied.sources");
+  checkRun(h.run, file, "run");
+  const c = h.composition;
+  need(c && isNum(c.papers) && isNum(c.from_prior) && isNum(c.new) && isNum(c.excluded_dev), file, "composition");
+  for (const [m, s] of Object.entries(h.run.methods)) {
+    need(c.from_prior + c.new === s.n, file, `composition（加總應等於 methods.${m}.n）`);
+  }
+  return h;
+}
+
 const methodLabels = { bm25: "BM25", vector: "向量", hybrid: "混合" } as const;
 const methodKeys = ["bm25", "vector", "hybrid"] as const;
 const comparisonKeys = ["vector", "hybrid"] as const;
 
-export function loadHeldoutVersion(dataset: EvaluationDataset) {
-  const heldout = loadHeldout();
-  const revised = dataset === "248";
-  const run = revised ? heldout.reparsed : heldout.original;
-  const source = revised ? "data/evaluation/reparse-2026-11-18/combined.json"
-    : "data/evaluation/heldout-2026-11-18/summary.json";
-  const file = "heldout-summary-2026-11-18.json";
+function shape(run: HeldoutRun, file: string) {
   need(run.baseline === "bm25", file, "baseline");
-  const composition = heldout.reparsed.composition;
-  const rerun = composition.rematched + composition.added;
   const results = methodKeys.map(key => {
     const method = run.methods[key];
     need(method, file, `methods.${key}`);
@@ -118,11 +139,33 @@ export function loadHeldoutVersion(dataset: EvaluationDataset) {
     need(comparison, file, `paired.${key}`);
     return { ...comparison, key, label: methodLabels[key] };
   });
+  return { results, paired, baseline: results[0]!, hybrid: results[2]!, hybridComparison: paired[1]! };
+}
+
+export function loadHeldoutVersion(dataset: EvaluationDataset) {
+  if (dataset === "631") {
+    const h = loadHeldout631();
+    const file = "heldout-summary-2026-12-02.json";
+    const [source, sha] = Object.entries(h.copied.sources)[0]!;
+    const c = h.composition;
+    return {
+      dataset, date: h.date, setup: h.setup, summaryFile: file, ...shape(h.run, file),
+      source, sha, version: h.setup.code_version.slice(0, 7),
+      description: `${c.papers} 份試卷，排除開發期間用過的 ${c.excluded_dev} 題；${c.from_prior} 題與先前相同、${c.new} 題新加入，全部重跑。`,
+    };
+  }
+  const heldout = loadHeldout();
+  const revised = dataset === "248";
+  const run = revised ? heldout.reparsed : heldout.original;
+  const source = revised ? "data/evaluation/reparse-2026-11-18/combined.json"
+    : "data/evaluation/heldout-2026-11-18/summary.json";
+  const file = "heldout-summary-2026-11-18.json";
+  const composition = heldout.reparsed.composition;
+  const rerun = composition.rematched + composition.added;
   return {
-    dataset, date: heldout.date, setup: heldout.setup, results, paired,
+    dataset, date: heldout.date, setup: heldout.setup, summaryFile: file, ...shape(run, file),
     source, sha: heldoutRaw.copied.sources[source],
     version: revised ? `${composition.rerun_code_version.slice(0, 7)}（${rerun} 題補跑）` : heldout.setup.code_version,
-    baseline: results[0]!, hybrid: results[2]!, hybridComparison: paired[1]!,
     description: revised
       ? `${composition.reused} 題沿用、${composition.rematched} 題修正切題、${composition.added} 題新增切出。後兩者共 ${rerun} 題補跑。`
       : "原始保留題結果，含 3 題管線試跑。",

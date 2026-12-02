@@ -1,0 +1,140 @@
+{
+  "name": "heldout-631-2026-12",
+  "_comment": "擴充保留題評估（2026-12-02 作者確認）：本機 14 份公告試題中，排除開發期間大量使用的 115 年第三次初級科目 1 整卷，以及其餘 13 卷中掃描本機開發紀錄、確認在 2026-11-18 正式評估前已用過的 19 題（含原 heldout.json 漏剔的 b115-2-s1 第 9、15、19、23 題與 i115-1-s1 第 1 題）。只記路徑與雜湊，PDF 不進版控。",
+  "sources": [
+    {
+      "id": "b114-4-s1",
+      "name": "114 年第四梯次初級 科目 1",
+      "pdf": "data/raw/beginner/exams/114年第四梯次初級AI應用規劃師第一科人工智慧基礎概論(當次試題公告114_20251226000442.pdf",
+      "sha256": "42a0907e97bfcf6b359f478e0883f6afd7ba5c87e7124eb9cdbcda93cef09a4d",
+      "expected_source": "subject1",
+      "exclude": [
+        11
+      ]
+    },
+    {
+      "id": "b114-4-s2",
+      "name": "114 年第四梯次初級 科目 2",
+      "pdf": "data/raw/beginner/exams/114年第四梯次初級AI應用規劃師第二科生成式AI應用與規劃(當次試題公告114_20251226000507.pdf",
+      "sha256": "41a1696989a452061863493a1f8121739a3c11c749115733b44f2e69a548fb41",
+      "expected_source": "subject2",
+      "exclude": [
+        2,
+        24
+      ]
+    },
+    {
+      "id": "b115-1-s1",
+      "name": "115 年第一次初級 科目 1",
+      "pdf": "data/raw/beginner/exams/115年第一次初級AI應用規劃師_第一科_人工智慧基礎概論_公告試題_20260410164304.pdf",
+      "sha256": "fbba96cf077905166b1dda19310f6da236712cefaa465c8c73155d85dcab260c",
+      "expected_source": "subject1",
+      "exclude": [
+        15
+      ]
+    },
+    {
+      "id": "b115-1-s2",
+      "name": "115 年第一次初級 科目 2",
+      "pdf": "data/raw/beginner/exams/115年第一次初級AI應用規劃師_第二科_生成式AI應用與規劃_公告試題_20260410164328.pdf",
+      "sha256": "b5b26f049ae187f8921b4f2639725e7a8f18eedcf2459344416aa647b5b232b2",
+      "expected_source": "subject2",
+      "exclude": [
+        13
+      ]
+    },
+    {
+      "id": "b115-2-s1",
+      "name": "115 年第二次初級 科目 1",
+      "pdf": "data/raw/beginner/exams/115年第二次初級AI應用規劃師_第一科_人工智慧基礎概論_公告試題_20260604212644.pdf",
+      "sha256": "912d2fdc3a605dade66463193432c8d70d9bccef348cba87583f873162b83100",
+      "expected_source": "subject1",
+      "exclude": [
+        9,
+        15,
+        19,
+        22,
+        23
+      ]
+    },
+    {
+      "id": "b115-2-s2",
+      "name": "115 年第二次初級 科目 2",
+      "pdf": "data/raw/beginner/exams/115年第二次初級AI應用規劃師_第二科_生成式AI應用與規劃_公告試題_20260604212719.pdf",
+      "sha256": "765af6acdb722b7a3f3382eff4b8b9e5d522dce4bfb7b8364aa8d2a3e67373e8",
+      "expected_source": "subject2",
+      "exclude": [
+        20
+      ]
+    },
+    {
+      "id": "b115-3-s2",
+      "name": "115 年第三次初級 科目 2",
+      "pdf": "data/raw/beginner/exams/115年第三次初級AI應用規劃師_第二科_生成式AI應用與規劃_公告試題_20260906220452.pdf",
+      "sha256": "ecbee5c656f63bd42f17ad094193760bf1b3273c3b4e5ca33db0ebb955591b5c",
+      "expected_source": "subject2",
+      "exclude": [
+        14
+      ]
+    },
+    {
+      "id": "i114-2-s1",
+      "name": "114 年第二梯次中級 科目 1",
+      "pdf": "data/raw/intermediate/exams/114年第二梯次中級AI應用規劃師第一科人工智慧技術應用與規劃(當次試題公告114_20251226000616.pdf",
+      "sha256": "5e4860eee6faa50e735c7e8139e559b3b6f3b8dbd36398624942485eb3a3ac29",
+      "expected_source": "intermediate1",
+      "exclude": [
+        4,
+        19
+      ]
+    },
+    {
+      "id": "i114-2-s2",
+      "name": "114 年第二梯次中級 科目 2",
+      "pdf": "data/raw/intermediate/exams/114年第二梯次中級AI應用規劃師第二科大數據處理分析與應用(當次試題公告114_20251226000634.pdf",
+      "sha256": "f1ff76de3aea6ba8365764fd848bab0109a7790fdf2c85197106456d6e4ad967",
+      "expected_source": "intermediate2",
+      "exclude": [
+        26,
+        30
+      ]
+    },
+    {
+      "id": "i114-2-s3",
+      "name": "114 年第二梯次中級 科目 3",
+      "pdf": "data/raw/intermediate/exams/114年第二梯次中級AI應用規劃師第三科機器學習技術與應用(當次試題公告114_20251226000650.pdf",
+      "sha256": "c9495cac9a8b58a6af2994d633613cb8e911aed347842e71f2c29e79abc9d1d3",
+      "expected_source": "intermediate3",
+      "exclude": [
+        28,
+        44
+      ]
+    },
+    {
+      "id": "i115-1-s1",
+      "name": "115 年第一次中級 科目 1",
+      "pdf": "data/raw/intermediate/exams/115年第一次中級AI應用規劃師_第一科_人工智慧技術應用與規劃_公告試題_20260615003359.pdf",
+      "sha256": "86a52c105ec68048060eb4b20f3ba92213267fd8c7dfdb718fbcc0c28f90f179",
+      "expected_source": "intermediate1",
+      "exclude": [
+        1
+      ]
+    },
+    {
+      "id": "i115-1-s2",
+      "name": "115 年第一次中級 科目 2",
+      "pdf": "data/raw/intermediate/exams/115年第一次中級AI應用規劃師_第二科_大數據處理分析與應用_公告試題_20260615003417.pdf",
+      "sha256": "86436d512dcd8e323fa3351c4254d7135adf92095c11a988616ddf449837effd",
+      "expected_source": "intermediate2",
+      "exclude": []
+    },
+    {
+      "id": "i115-1-s3",
+      "name": "115 年第一次中級 科目 3",
+      "pdf": "data/raw/intermediate/exams/115年第一次中級AI應用規劃師_第三科_機器學習技術與應用_公告試題_20260615003428.pdf",
+      "sha256": "96c553d232e0902a4973a612d3c44c5867466bb21af626e7480f9a1e76a03e76",
+      "expected_source": "intermediate3",
+      "exclude": []
+    }
+  ]
+}
