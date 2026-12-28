@@ -11,7 +11,7 @@ updated: 2026-12-02
 ## 目前狀態（2026-12-02）
 
 - `main` = `66c3579`，PR #1～#63 均已合併。功能範圍見 [根 README](../../../README.zh-TW.md)，目標與範圍見 [brief](brief.md)。
-- 進行中：無（本 PR 只補 PR 63 的合併紀錄）。
+- 進行中：依賴安全警報處理（見文末，2026-12-28）。
 - 評估主數字：631 題（2026-12-02）；248／243 題為歷史結果。
 - 已交付：本機 RAG 管線（解析、勘誤、版本化索引、BM25＋向量＋RRF、引用核對與修正、逐句支持度檢查、維基補充、知識庫路由）、OpenAI 相容 `/v1`、`/api/kb`、`/api/chat` 串流、pgvector 儲存、Vite＋React 工作台（文件、PDF／片段、檢索除錯、聊天、評估儀表板、共用 Design System）、CI（Python、前端、Playwright Chromium＋Firefox、容器）。
 - 最近一次完整測試（PR #54，2026-11-27）：pytest 235 passed／8 skipped；Vitest 53 passed；Playwright 150 passed。
@@ -123,3 +123,12 @@ updated: 2026-12-02
 - 提交：作者同意後分兩個 commit，`8f2a9c8` 只做改名與用詞替換（讓 Git 認出改名，`git log --follow` 可追到舊歷史），`961a4cb` 為內容改寫；push 並開 [PR 63](https://github.com/Cheryl33990/ipas-learning-hub/pull/63)。
 - 合併：PR 63 於 2026-12-02 依作者指示（CI 通過就合併）以 merge commit `66c3579` 併入 main。合併前 e2e、test-and-container、web 三項 CI 都通過，PR 狀態 CLEAN，沒有使用 admin 繞過。來源分支 `docs/rename-design-decisions` 的遠端與本機都已刪除。未部署。
 - 下一步：無待辦；需要面試準備稿時另放 `data/`。
+
+## 依賴安全警報處理（2026-12-28，分支 `chore/deps-security-alerts`）
+
+- 起因：GitHub Security 頁顯示 36 個未處理警報。查證全部是 Dependabot 依賴警報；Code scanning 未啟用（API 回 no analysis found），Secret scanning 0 個。
+- 範圍：36 個只涉及 5 個套件。filelock 30 個（最高 medium，`embeddings` extra 經 torch／huggingface-hub 間接引入）；cross-spawn 3 個（最高 critical，eslint 間接，屬 dev 工具）；pypdf 1 個（high，直接依賴）；transformers 1 個（high，`serve` 指令的模型鎖定繞過，本專案未使用 `serve`）；minimatch 1 個（low，eslint 間接）。
+- 變更：只改 lockfile，`pyproject.toml`、`package.json` 不動。`uv lock --upgrade-package` 將 filelock 4.2.10 → 4.7.0、pypdf 7.1.0 → 7.4.2、transformers 5.23.0 → 5.27.1（新增間接依賴 `kernels`、`tomlkit`）；`npm update` 將 cross-spawn 7.0.6 → 7.1.2、minimatch 11.0.9 → 11.0.28。`@redocly/openapi-core` 的 minimatch 5.1.9 不在警報範圍。
+- 驗證（2026-12-28，本機）：`npm audit` 0 vulnerabilities；pytest 235 passed／8 skipped；Ruff 通過；前端 typecheck、ESLint 通過；Vitest 55 passed（PowerShell）；pypdf、transformers、sentence-transformers、filelock 可匯入且版本正確。Playwright 未在本機重跑，交給 CI。GitHub 警報是否關閉要等合併進 main 後 Dependabot 重新掃描才能確認。
+- 提交：作者同意後提交、push 並開 PR。
+- 下一步：CI 通過後由作者決定合併；合併後確認 Security 頁警報數歸零。
